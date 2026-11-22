@@ -1,8 +1,11 @@
 /**
  * Geometry for the chart: legend rows, stacked value axes, category axis, plot rectangle. Pure.
+ *
+ * Space is reserved only for axis elements that are visible (labels, ticks, titles). Hiding axes changes the
+ * plot rectangle, never the per-series scales (those come from each series' domain and the plot height).
  */
 import { scaleLinear, scaleBand, ScaleBand } from "d3-scale";
-import { GlobalSettings, SeriesModel, SeriesKind } from "../data/types";
+import { CategoryAxisSettings, GlobalSettings, LabelDensity, SeriesModel, SeriesKind, ValueAxisSettings } from "../data/types";
 import { AxisSpec } from "../scales/scaleResolver";
 import { axisTickFormatter, NumberFormatter } from "../utils/format";
 import { measureText, ptToPx, truncate } from "../utils/textMeasure";
@@ -44,15 +47,29 @@ export interface AxisLayout {
     width: number;
     ticks: number[];
     format: NumberFormatter;
+    /** horizontal offset of tick labels from the axis line */
+    labelOffset: number;
 }
 
 export interface XAxisLayout {
     show: boolean;
-    rotated: boolean;
+    showLabels: boolean;
+    /** label rotation in degrees (0, 45 or 90) */
+    angle: number;
     step: number;
     height: number;
     maxLabelWidth: number;
     fontPx: number;
+    /** y of the title baseline relative to the plot bottom, or null when no title is drawn */
+    titleY: number | null;
+    titleText: string;
+    titleFontPx: number;
+}
+
+export interface GridLayout {
+    seriesKey: string;
+    domain: [number, number];
+    ticks: number[];
 }
 
 export interface ChartLayout {
@@ -64,6 +81,7 @@ export interface ChartLayout {
     droppedAxes: number;
     xAxis: XAxisLayout;
     xBand: ScaleBand<number>;
+    grid: GridLayout | null;
     warningsY: number;
 }
 
@@ -73,8 +91,12 @@ export interface LayoutInput {
     settings: GlobalSettings;
     legendItems: LegendItem[];
     categoryLabels: string[];
+    /** shown as X-axis title when no title text is set */
+    categoryName?: string;
     axes: AxisSpec[];
     seriesByKey: Map<string, SeriesModel>;
+    /** internal scale used for gridlines (see scaleResolver.gridReference) */
+    gridReference?: { seriesKey: string; kind: SeriesKind; domain: [number, number] } | null;
     hasWarnings: boolean;
     locale?: string;
 }
@@ -83,19 +105,82 @@ const TICK = 4;
 const AXIS_GAP = 6;
 const MIN_PLOT_FRACTION = 0.4;
 
-export function tickCountFor(plotHeight: number): number {
-    return Math.max(2, Math.min(10, Math.floor(plotHeight / 45)));
+const DENSITY_SPACING: Record<LabelDensity, number> = { auto: 45, low: 70, medium: 45, high: 28 };
+
+export function tickCountFor(plotHeight: number, density: LabelDensity = "auto"): number {
+    return Math.max(2, Math.min(15, Math.floor(plotHeight / DENSITY_SPACING[density])));
 }
 
-function measureAxis(spec: AxisSpec, s: SeriesModel, plotHeight: number, fontPx: number, showTitle: boolean, locale?: string) {
-    const scale = scaleLinear().domain(spec.domain);
-    const ticks = scale.ticks(tickCountFor(plotHeight));
+export function axisSettingsFor(settings: GlobalSettings, kind: SeriesKind): ValueAxisSettings {
+    return kind === "column" ? settings.columnAxis : settings.lineAxis;
+}
+
+function measureAxis(spec: AxisSpec, s: SeriesModel, plotHeight: number, a: ValueAxisSettings, locale?: string) {
+    const ticks = scaleLinear().domain(spec.domain).ticks(tickCountFor(plotHeight, a.density));
     const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : Math.abs(spec.domain[1] - spec.domain[0]);
     const format = axisTickFormatter(s, spec.domain, step, locale);
+    const fontPx = ptToPx(a.fontSize);
     let maxW = 0;
-    for (const t of ticks) maxW = Math.max(maxW, measureText(format(t), fontPx));
-    const width = Math.ceil(TICK + 3 + maxW + (showTitle ? fontPx + 6 : 0) + AXIS_GAP);
-    return { ticks, format, width };
+    if (a.showLabels) for (const t of ticks) maxW = Math.max(maxW, measureText(format(t), fontPx));
+    const tick = a.showTicks ? TICK : 0;
+    const labelOffset = tick + 3;
+    const labelW = a.showLabels ? 3 + maxW : 0;
+    const titleW = a.showTitle ? ptToPx(a.titleFontSize) + 6 : 0;
+    const width = Math.ceil(tick + labelW + titleW + AXIS_GAP);
+    return { ticks, format, width, labelOffset };
+}
+
+interface XMeasure { xAxis: XAxisLayout; height: number }
+
+function measureXAxis(c: CategoryAxisSettings, labels: string[], plotW: number, viewportH: number, categoryName: string): XMeasure {
+    const n = labels.length;
+    const fontPx = ptToPx(c.fontSize);
+    const titleFontPx = ptToPx(c.titleFontSize);
+    const titleText = c.titleText.trim() || categoryName;
+    const empty: XAxisLayout = {
+        show: false, showLabels: false, angle: 0, step: 1, height: 0, maxLabelWidth: 0, fontPx,
+        titleY: null, titleText, titleFontPx,
+    };
+    if (!c.show || n === 0) return { xAxis: empty, height: 0 };
+
+    const tick = c.showTicks ? TICK : 0;
+    const band = plotW / n;
+    let angle = 0;
+    let step = 1;
+    let labelsH = 0;
+    let maxLabelWidth = 0;
+    if (c.showLabels) {
+        for (const l of labels) maxLabelWidth = Math.max(maxLabelWidth, measureText(l, fontPx));
+        const maxRotatedH = Math.max(fontPx + 6, viewportH * 0.28);
+        const fitsFlat = maxLabelWidth + 6 <= band;
+        const mode = c.rotation === "auto" ? (fitsFlat ? "0" : "45") : c.rotation;
+        if (mode === "0") {
+            angle = 0;
+            step = Math.max(1, Math.ceil((maxLabelWidth + 6) / Math.max(band, 0.0001)));
+            maxLabelWidth = Math.min(maxLabelWidth, band * step - 4);
+            labelsH = fontPx + 6;
+        } else if (mode === "45") {
+            angle = 45;
+            step = Math.max(1, Math.ceil((fontPx * 1.3) / Math.max(band, 0.0001)));
+            maxLabelWidth = Math.min(maxLabelWidth, (maxRotatedH - fontPx) / 0.7071);
+            labelsH = Math.ceil(maxLabelWidth * 0.7071 + fontPx + 6);
+        } else {
+            angle = 90;
+            step = Math.max(1, Math.ceil((fontPx * 1.2) / Math.max(band, 0.0001)));
+            maxLabelWidth = Math.min(maxLabelWidth, maxRotatedH - 6);
+            labelsH = Math.ceil(maxLabelWidth + 8);
+        }
+        if (c.labelInterval > 0) step = c.labelInterval;
+    }
+    const titleH = c.showTitle && titleText ? titleFontPx + 6 : 0;
+    const height = Math.ceil(tick + labelsH + titleH + (labelsH || titleH ? 0 : 2));
+    return {
+        xAxis: {
+            show: true, showLabels: c.showLabels, angle, step, height, maxLabelWidth, fontPx,
+            titleY: titleH ? tick + labelsH + titleFontPx : null, titleText, titleFontPx,
+        },
+        height,
+    };
 }
 
 export function computeLayout(input: LayoutInput): ChartLayout {
@@ -107,35 +192,30 @@ export function computeLayout(input: LayoutInput): ChartLayout {
         ? layoutLegend(input.legendItems, Math.max(0, width - 2 * pad), legendFont)
         : { items: [], height: 0, rowHeight: 0 };
 
-    const xFont = ptToPx(settings.categoryAxis.fontSize);
-    const yFont = ptToPx(settings.valueAxes.fontSize);
-    const warnH = input.hasWarnings ? Math.ceil(yFont + 6) : 0;
+    const warnFont = ptToPx(9);
+    const warnH = input.hasWarnings ? Math.ceil(warnFont + 6) : 0;
 
     const topY = pad + (settings.legend.position === "top" ? legend.height : 0);
     const bottomReserved = pad + (settings.legend.position === "bottom" ? legend.height : 0) + warnH;
 
-    const n = input.categoryLabels.length;
-    const xFontLine = xFont + 6;
-    let xAxisHeight = settings.categoryAxis.show && n > 0 ? xFontLine : 0;
-
-    let axisSpecs = settings.valueAxes.show ? input.axes.slice() : [];
+    // Visible value axes: per-series "Show value axis" AND the kind's axis card switch.
+    const visibleSpecs = input.axes.filter(a => axisSettingsFor(settings, a.kind).show);
+    let axisSpecs = visibleSpecs.slice();
     let droppedAxes = 0;
     let axes: AxisLayout[] = [];
     let plotX = pad;
     let plotW = width - 2 * pad;
-    let plotH = height - topY - bottomReserved - xAxisHeight;
-    let xAxis: XAxisLayout = { show: false, rotated: false, step: 1, height: 0, maxLabelWidth: 0, fontPx: xFont };
+    let x = measureXAxis(settings.categoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
+    let plotH = Math.max(10, height - topY - bottomReserved - x.height);
 
-    // Two passes: axis widths depend on plot height (tick count), plot height depends on x-axis
-    // label rotation, which depends on plot width.
+    // Two passes: axis widths depend on plot height (tick count); plot height depends on the x-axis, whose
+    // label rotation depends on plot width.
     for (let pass = 0; pass < 2; pass++) {
-        plotH = Math.max(10, height - topY - bottomReserved - xAxisHeight);
         let measured = axisSpecs.map(spec => ({
             spec,
-            ...measureAxis(spec, input.seriesByKey.get(spec.seriesKey)!, plotH, yFont, settings.valueAxes.showTitles, input.locale),
+            ...measureAxis(spec, input.seriesByKey.get(spec.seriesKey)!, plotH, axisSettingsFor(settings, spec.kind), input.locale),
         }));
-        // Drop outermost axes until the plot keeps at least MIN_PLOT_FRACTION of the width.
-        droppedAxes = (settings.valueAxes.show ? input.axes.length : 0) - axisSpecs.length;
+        droppedAxes = visibleSpecs.length - axisSpecs.length;
         while (measured.length && measured.reduce((a, m) => a + m.width, 0) > width * (1 - MIN_PLOT_FRACTION)) {
             measured = measured.slice(0, -1);
             droppedAxes++;
@@ -147,51 +227,38 @@ export function computeLayout(input: LayoutInput): ChartLayout {
         plotX = pad + leftW;
         plotW = Math.max(10, width - 2 * pad - leftW - rightW);
 
-        // stack: first axis of a side is closest to the plot
         axes = [];
         let lx = plotX;
         let rx = plotX + plotW;
         for (const m of measured) {
+            const a = { spec: m.spec, width: m.width, ticks: m.ticks, format: m.format, labelOffset: m.labelOffset };
             if (m.spec.side === "left") {
-                axes.push({ spec: m.spec, x: lx, width: m.width, ticks: m.ticks, format: m.format });
+                axes.push({ ...a, x: lx });
                 lx -= m.width;
             } else {
-                axes.push({ spec: m.spec, x: rx, width: m.width, ticks: m.ticks, format: m.format });
+                axes.push({ ...a, x: rx });
                 rx += m.width;
             }
         }
-
-        // category axis
-        if (settings.categoryAxis.show && n > 0) {
-            const band = plotW / n;
-            let maxLabelWidth = 0;
-            for (const l of input.categoryLabels) maxLabelWidth = Math.max(maxLabelWidth, measureText(l, xFont));
-            if (maxLabelWidth + 6 <= band) {
-                xAxis = { show: true, rotated: false, step: 1, height: xFontLine, maxLabelWidth, fontPx: xFont };
-            } else {
-                const maxRotatedH = Math.max(xFontLine, height * 0.28);
-                const diag = Math.min(maxLabelWidth, (maxRotatedH - xFont) / 0.7071);
-                const step = Math.max(1, Math.ceil((xFont * 1.3) / Math.max(band, 0.0001)));
-                xAxis = {
-                    show: true, rotated: true, step,
-                    height: Math.ceil(diag * 0.7071 + xFont + 6),
-                    maxLabelWidth: diag, fontPx: xFont,
-                };
-            }
-            xAxisHeight = xAxis.height;
-        } else {
-            xAxis = { show: false, rotated: false, step: 1, height: 0, maxLabelWidth: 0, fontPx: xFont };
-            xAxisHeight = 0;
-        }
+        x = measureXAxis(settings.categoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
+        plotH = Math.max(10, height - topY - bottomReserved - x.height);
     }
-    plotH = Math.max(10, height - topY - bottomReserved - xAxisHeight);
 
-    // Final tick computation for the real plot height
+    // Final ticks for the real plot height
     axes = axes.map(a => {
-        const m = measureAxis(a.spec, input.seriesByKey.get(a.spec.seriesKey)!, plotH, yFont, settings.valueAxes.showTitles, input.locale);
+        const m = measureAxis(a.spec, input.seriesByKey.get(a.spec.seriesKey)!, plotH, axisSettingsFor(settings, a.spec.kind), input.locale);
         return { ...a, ticks: m.ticks, format: m.format };
     });
 
+    // Gridlines follow an INTERNAL scale, so they still work when every axis is hidden.
+    let grid: GridLayout | null = null;
+    const ref = input.gridReference;
+    if (settings.gridlines.show && ref) {
+        const density = axisSettingsFor(settings, ref.kind).density;
+        grid = { seriesKey: ref.seriesKey, domain: ref.domain, ticks: scaleLinear().domain(ref.domain).ticks(tickCountFor(plotH, density)) };
+    }
+
+    const n = input.categoryLabels.length;
     const inner = settings.categoryAxis.innerPadding / 100;
     const xBand = scaleBand<number>()
         .domain(Array.from({ length: n }, (_, i) => i))
@@ -207,9 +274,10 @@ export function computeLayout(input: LayoutInput): ChartLayout {
         plot: { x: plotX, y: topY, w: plotW, h: plotH },
         axes,
         droppedAxes,
-        xAxis,
+        xAxis: x.xAxis,
         xBand,
-        warningsY: topY + plotH + xAxisHeight + yFont + 2,
+        grid,
+        warningsY: topY + plotH + x.height + warnFont + 2,
     };
 }
 

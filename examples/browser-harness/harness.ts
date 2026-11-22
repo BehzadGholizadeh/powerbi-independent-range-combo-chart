@@ -61,7 +61,7 @@ function host(log: HTMLElement): powerbi.extensibility.visual.IVisualHost {
     } as unknown as powerbi.extensibility.visual.IVisualHost;
 }
 
-function mount(title: string, measures: MeasureSpec[], cats: powerbi.PrimitiveValue[], w: number, h: number) {
+function mount(title: string, measures: MeasureSpec[], cats: powerbi.PrimitiveValue[], w: number, h: number, objects?: powerbi.DataViewObjects) {
     const wrap = document.createElement("section");
     const t = document.createElement("h3");
     t.textContent = title;
@@ -71,7 +71,7 @@ function mount(title: string, measures: MeasureSpec[], cats: powerbi.PrimitiveVa
     wrap.append(t, el, log);
     document.getElementById("root")!.appendChild(wrap);
     const v = new Visual({ element: el, host: host(log) } as unknown as powerbi.extensibility.visual.VisualConstructorOptions);
-    v.update({ viewport: { width: w, height: h }, dataViews: [buildDataView(cats, measures)], type: 2 } as unknown as powerbi.extensibility.visual.VisualUpdateOptions);
+    v.update({ viewport: { width: w, height: h }, dataViews: [buildDataView(cats, measures, objects)], type: 2 } as unknown as powerbi.extensibility.visual.VisualUpdateOptions);
 }
 
 // 1. The five metrics from the spec, all auto
@@ -93,3 +93,19 @@ mount("3 · Negative values, blanks, labels", [
 
 // 4. Small tile
 mount("4 · Small tile (outer axes dropped)", sampleMeasures(), MONTHS, 340, 240);
+
+// 5. Minimal: every axis, gridline and the legend hidden – series keep their independent scales
+mount("5 · Minimal: all axes and gridlines hidden", sampleMeasures(), MONTHS, 800, 300, {
+    columnAxis: { show: false }, lineAxis: { show: false }, categoryAxis: { show: false }, gridlines: { show: false },
+});
+
+// 6. Standard-style axis formatting
+const m6 = sampleMeasures().slice(0, 3);
+m6[0].objects = seriesObjects({ axisTitle: "Revenue" });
+m6[1].objects = seriesObjects({ showAxis: false });
+mount("6 · Axis formatting: neutral colours, no column ticks, X title, vertical labels, dashed gridlines", m6, MONTHS, 800, 380, {
+    columnAxis: { useSeriesColor: false, showTicks: false, density: "high" },
+    lineAxis: { showLine: false, titleFontSize: 11 },
+    categoryAxis: { showTitle: true, rotation: "90", showTicks: true },
+    gridlines: { style: "dashed", thickness: 1 },
+});

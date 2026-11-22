@@ -94,9 +94,12 @@ Three concepts are kept separate:
 |---|---|---|
 | **Internal scale** | `ResolvedScale.domain` → `seriesScale(domain, plotHeight)` in `rendering/geometry.ts` | Always exists for every visible series. All positions, clipping, indicators, labels and hit-testing use it. |
 | **Visible axis** | `AxisSpec` from `planAxes()` + `AxisLayout` from `computeLayout()` | Optional. Hiding it changes only the space reserved and the DOM drawn, never a series' scale. |
-| **Axis formatting** | Global settings (cards) + per-series *Show value axis* / *Axis position* | Applied by layout and renderer. |
+| **Axis formatting** | `columnAxis`, `lineAxis`, `categoryAxis`, `gridlines` objects + per-series *Show value axis*, *Axis position*, *Axis title* | Applied by layout (space reserved only for visible labels/ticks/titles) and renderer. |
 
 Consequently any combination of hidden axes is valid: series stay correctly positioned on their own scales.
+Gridlines are computed from an internal scale chosen by `scaleResolver.gridReference()` (first visible column or line
+series), not from a visible axis. An integration test renders the chart with all axes shown and all hidden and asserts
+that every bar and marker keeps the same position relative to the plot height.
 
 ## 6. Rendering strategy
 
@@ -118,7 +121,10 @@ Consequently any combination of hidden axes is valid: series stay correctly posi
 * **Series** and **Series ranges & axes** cards: one group with a `container`; one `containerItem` per distinct measure.
   Slices are conditional (line-only options only for lines; manual min/max only in manual modes; automatic options only
   when a side is automatic). Empty manual boxes are pre-filled with the bound currently drawn.
-* Global cards (legend, X-axis, value axes, labels, warnings) use object-level descriptors.
+* Global cards use object-level descriptors and named groups (rendered as sections): **X-axis** (Values, Title, Axis
+  line and ticks, Layout), **Column axis** and **Line axis** (Values, Title, Axis line and ticks), **Gridlines**, plus
+  legend, data labels and warnings. Cards with an On/Off switch bind it to `<object>.show` via `topLevelToggle`.
+* Custom axis colour pickers are only shown when *Use series colors* is off (they stay in the revert list).
 * Every card lists `revertToDefaultDescriptors` for all its properties.
 
 Settings are read back by `src/settings.ts` with defaults, enum validation and clamping of cosmetic values; manual

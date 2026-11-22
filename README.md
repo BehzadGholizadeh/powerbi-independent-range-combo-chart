@@ -54,7 +54,7 @@ Status legend: ✅ implemented and covered by automated tests · 🔲 planned.
 | Columns | Clustered columns; colour, transparency, data labels, display units, decimals | ✅ |
 | Lines | Colour, transparency, width, solid/dashed/dotted, markers, marker size, data labels | ✅ |
 | Axes | Per-series value axis (on/off, left/right), stacked outward; outer axes dropped with a warning when space is short | ✅ |
-| Axes | Standard-style axis controls: separate Column/Line axis cards, titles, labels, tick marks, axis line, gridline thickness/style, X-axis rotation & density | 🔲 in progress ([#9](../../issues)) |
+| Axes | Standard-style axis controls independent of the series scales: Column-axis and Line-axis cards (show, labels, colours, density, titles, axis line, ticks), X-axis (labels, rotation, interval, title, line, ticks), Gridlines (reference scale, colour, thickness, style), per-series axis titles; all axes can be hidden | ✅ |
 | Format pane | Per-series settings through a **Series** drop-down (one card for any number of series) | ✅ |
 | Interaction | Shared per-category tooltip with real (unscaled) values and out-of-range notes | ✅ |
 | Interaction | Category selection, Ctrl/Shift multi-select, cross-filtering, context menu, bookmarks sync | ✅ |
@@ -73,7 +73,8 @@ Format pane cards:
 |---|---|
 | **Series** | per series: show, colour, transparency, line width/style, markers, blank handling, data labels, display units, decimals |
 | **Series ranges & axes** | per series: range mode, minimum, maximum, include zero, padding, nice rounding, out-of-range behaviour, scale group, show value axis, axis position |
-| **Legend**, **X-axis**, **Value axes**, **Data label text**, **Range warnings** | global settings |
+| **X-axis**, **Column axis (Y)**, **Line axis (secondary Y)**, **Gridlines** | standard-style axis visibility and formatting |
+| **Legend**, **Data label text**, **Range warnings** | global settings |
 
 Details: [User guide](docs/user-guide.md).
 
@@ -130,9 +131,9 @@ See [docs/development-guide.md](docs/development-guide.md) for project layout, c
 npm test
 ```
 
-110 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
-layout, formatting, tooltips, the Format pane model and the full visual rendered in jsdom with a fake host
-(selection, highlighting, legend toggling, keyboard, resizing). Latest results: [docs/test-report.md](docs/test-report.md).
+137 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
+layout, axis visibility/formatting, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
+host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes). Latest results: [docs/test-report.md](docs/test-report.md).
 
 `examples/sample-data.csv` contains synthetic data for manual testing in Power BI Desktop.
 
@@ -161,7 +162,7 @@ Tracked as GitHub milestones and issues:
 | 1 | Data mapping and foundational rendering | implemented, automated tests pass, Desktop validation pending |
 | 2 | Multiple Column and Line series | implemented, automated tests pass, Desktop validation pending |
 | 3 | Independent range engine | implemented, automated tests pass, Desktop validation pending |
-| 4 | Formatting and configuration UI (incl. standard axis controls) | partly implemented; axis controls in progress |
+| 4 | Formatting and configuration UI (incl. standard axis controls) | implemented, automated tests pass, Desktop validation pending |
 | 5 | Interactions and tooltips | implemented, automated tests pass, Desktop validation pending |
 | 6 | Testing and validation | automated suite in place; Desktop validation not started |
 | 7 | Packaging and release | packaging works; no release yet |

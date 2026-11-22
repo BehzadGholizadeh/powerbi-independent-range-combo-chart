@@ -2,7 +2,7 @@
  * Turns per-series range results into final per-series domains (handling optional scale groups)
  * and decides which value axes are drawn on which side. Pure.
  */
-import { RangeResult, SeriesModel, AxisSide } from "../data/types";
+import { RangeResult, SeriesModel, AxisSide, SeriesKind } from "../data/types";
 import { computeRange } from "./rangeEngine";
 
 export interface ResolvedScale {
@@ -15,9 +15,15 @@ export interface ResolvedScale {
     sharedWith: string[];
 }
 
+/**
+ * A VISIBLE axis: an optional view of one series' internal scale. Removing an AxisSpec never changes
+ * how any series is positioned.
+ */
 export interface AxisSpec {
     /** key of the series whose scale the axis represents */
     seriesKey: string;
+    /** kind of that series – selects the Column-axis or Line-axis formatting */
+    kind: SeriesKind;
     side: AxisSide;
     title: string;
     color: string;
@@ -85,11 +91,26 @@ export function planAxes(visibleSeries: SeriesModel[], scales: Map<string, Resol
         }
         axes.push({
             seriesKey: s.key,
+            kind: s.kind,
             side: s.settings.axisPosition,
-            title: sc.sharedWith.join(", "),
+            title: s.settings.axisTitle.trim() || sc.sharedWith.join(", "),
             color: s.settings.color,
             domain: sc.domain,
         });
     }
     return axes;
+}
+
+/**
+ * Internal scale that gridlines follow: the first visible series of the preferred kind (falling back to
+ * any visible series). Independent of whether that series' axis is shown.
+ */
+export function gridReference(
+    visibleSeries: SeriesModel[],
+    scales: Map<string, ResolvedScale>,
+    preferred: SeriesKind,
+): { seriesKey: string; kind: SeriesKind; domain: [number, number] } | null {
+    const s = visibleSeries.find(v => v.kind === preferred) ?? visibleSeries[0];
+    const sc = s ? scales.get(s.key) : undefined;
+    return s && sc ? { seriesKey: s.key, kind: s.kind, domain: sc.domain } : null;
 }

@@ -130,9 +130,9 @@ describe("layout", () => {
     });
 
     it("rotates category labels when they do not fit", () => {
-        expect(build(1600, 400).xAxis.rotated).toBe(false);
+        expect(build(1600, 400).xAxis.angle).toBe(0);
         const narrow = build(300, 400);
-        expect(narrow.xAxis.rotated).toBe(true);
+        expect(narrow.xAxis.angle).toBe(45);
     });
 
     it("legend wraps to new rows", () => {
@@ -199,6 +199,6 @@ describe("format pane model", () => {
 
     it("global cards are present", () => {
         const uids = fm.cards.map(c => ("uid" in c ? c.uid : ""));
-        expect(uids).toEqual(expect.arrayContaining(["legendCard", "xCard", "yCard", "labelsCard", "generalCard"]));
+        expect(uids).toEqual(expect.arrayContaining(["legendCard", "xCard", "columnAxisCard", "lineAxisCard", "gridCard", "labelsCard", "generalCard"]));
     });
 });

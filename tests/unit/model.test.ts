@@ -119,10 +119,13 @@ describe("settings parsing", () => {
     });
 
     it("global settings parse", () => {
-        const g = parseGlobalSettings({ legend: { show: false, position: "bottom" }, valueAxes: { gridlines: false } });
+        const g = parseGlobalSettings({ legend: { show: false, position: "bottom" }, gridlines: { show: false, thickness: 3, style: "dashed" }, columnAxis: { showLabels: false, density: "high" }, categoryAxis: { rotation: "90", labelInterval: 3 } });
         expect(g.legend.show).toBe(false);
         expect(g.legend.position).toBe("bottom");
-        expect(g.valueAxes.gridlines).toBe(false);
+        expect(g.gridlines).toMatchObject({ show: false, thickness: 3, style: "dashed" });
+        expect(g.columnAxis).toMatchObject({ show: true, showLabels: false, density: "high" });
+        expect(g.lineAxis.showLabels).toBe(true);
+        expect(g.categoryAxis).toMatchObject({ rotation: "90", labelInterval: 3, showTitle: false });
         expect(g.categoryAxis.show).toBe(true);
     });
 });

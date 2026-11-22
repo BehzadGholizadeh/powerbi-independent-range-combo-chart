@@ -3,7 +3,8 @@
  */
 import powerbi from "powerbi-visuals-api";
 import {
-    AxisSide, BlankMode, GlobalSettings, LineStyle, OutOfRangeMode, RangeMode, SeriesKind, SeriesSettings,
+    AxisSide, BlankMode, GlobalSettings, GridStyle, LabelDensity, LabelRotation, LineStyle, OutOfRangeMode, RangeMode,
+    SeriesKind, SeriesSettings, ValueAxisSettings,
 } from "./data/types";
 
 type Objects = powerbi.DataViewObjects | undefined;
@@ -67,6 +68,7 @@ export function defaultSeriesSettings(kind: SeriesKind, color: string): SeriesSe
         scaleGroup: 0,
         showAxis: true,
         axisPosition: kind === "column" ? "left" : "right",
+        axisTitle: "",
     };
 }
 
@@ -101,45 +103,99 @@ export function parseSeriesSettings(objects: Objects, kind: SeriesKind, defaultC
         scaleGroup: Math.max(0, Math.round(readNumber(objects, o, "scaleGroup", 0) ?? 0)),
         showAxis: readProp(objects, o, "showAxis", d.showAxis),
         axisPosition: readEnum(objects, o, "axisPosition", AXIS_SIDES, d.axisPosition),
+        axisTitle: readProp<string>(objects, o, "axisTitle", d.axisTitle),
     };
 }
 
 export const DEFAULT_TEXT_COLOR = "#605E5C";
+export const DEFAULT_LINE_COLOR = "#C8C6C4";
+
+export const LABEL_ROTATIONS: readonly LabelRotation[] = ["auto", "0", "45", "90"];
+export const LABEL_DENSITIES: readonly LabelDensity[] = ["auto", "low", "medium", "high"];
+export const GRID_STYLES: readonly GridStyle[] = ["solid", "dashed", "dotted"];
+const SERIES_KINDS: readonly SeriesKind[] = ["column", "line"];
+
+function defaultValueAxis(): ValueAxisSettings {
+    return {
+        show: true, showLabels: true, fontSize: 9, useSeriesColor: true, color: DEFAULT_TEXT_COLOR,
+        showTitle: true, titleFontSize: 9, showLine: true, lineColor: DEFAULT_LINE_COLOR, showTicks: true, density: "auto",
+    };
+}
 
 export function defaultGlobalSettings(): GlobalSettings {
     return {
         legend: { show: true, position: "top", fontSize: 9, color: DEFAULT_TEXT_COLOR },
-        categoryAxis: { show: true, fontSize: 9, color: DEFAULT_TEXT_COLOR, innerPadding: 20 },
-        valueAxes: { show: true, fontSize: 9, showTitles: true, gridlines: true, gridlineColor: "#E1DFDD" },
+        categoryAxis: {
+            show: true, showLabels: true, fontSize: 9, color: DEFAULT_TEXT_COLOR, rotation: "auto", labelInterval: 0,
+            showTitle: false, titleText: "", titleFontSize: 9, titleColor: DEFAULT_TEXT_COLOR,
+            showLine: true, lineColor: DEFAULT_LINE_COLOR, showTicks: false, innerPadding: 20,
+        },
+        columnAxis: defaultValueAxis(),
+        lineAxis: defaultValueAxis(),
+        gridlines: { show: true, reference: "column", color: "#E1DFDD", thickness: 1, style: "solid" },
         dataLabels: { fontSize: 8, color: DEFAULT_TEXT_COLOR },
         general: { showWarnings: true },
     };
 }
 
+const fontSize = (objects: Objects, o: string, p: string, fallback: number) =>
+    clamp(readNumber(objects, o, p, fallback) ?? fallback, 6, 40);
+
+function parseValueAxis(objects: Objects, o: string): ValueAxisSettings {
+    const d = defaultValueAxis();
+    return {
+        show: readProp(objects, o, "show", d.show),
+        showLabels: readProp(objects, o, "showLabels", d.showLabels),
+        fontSize: fontSize(objects, o, "fontSize", d.fontSize),
+        useSeriesColor: readProp(objects, o, "useSeriesColor", d.useSeriesColor),
+        color: readColor(objects, o, "color", d.color),
+        showTitle: readProp(objects, o, "showTitle", d.showTitle),
+        titleFontSize: fontSize(objects, o, "titleFontSize", d.titleFontSize),
+        showLine: readProp(objects, o, "showLine", d.showLine),
+        lineColor: readColor(objects, o, "lineColor", d.lineColor),
+        showTicks: readProp(objects, o, "showTicks", d.showTicks),
+        density: readEnum(objects, o, "density", LABEL_DENSITIES, d.density),
+    };
+}
+
 export function parseGlobalSettings(objects: Objects): GlobalSettings {
     const d = defaultGlobalSettings();
+    const c = "categoryAxis";
+    const dc = d.categoryAxis;
     return {
         legend: {
             show: readProp(objects, "legend", "show", d.legend.show),
             position: readEnum(objects, "legend", "position", ["top", "bottom"] as const, d.legend.position),
-            fontSize: clamp(readNumber(objects, "legend", "fontSize", d.legend.fontSize) ?? 9, 6, 40),
+            fontSize: fontSize(objects, "legend", "fontSize", d.legend.fontSize),
             color: readColor(objects, "legend", "color", d.legend.color),
         },
         categoryAxis: {
-            show: readProp(objects, "categoryAxis", "show", d.categoryAxis.show),
-            fontSize: clamp(readNumber(objects, "categoryAxis", "fontSize", d.categoryAxis.fontSize) ?? 9, 6, 40),
-            color: readColor(objects, "categoryAxis", "color", d.categoryAxis.color),
-            innerPadding: clamp(readNumber(objects, "categoryAxis", "innerPadding", d.categoryAxis.innerPadding) ?? 20, 0, 90),
+            show: readProp(objects, c, "show", dc.show),
+            showLabels: readProp(objects, c, "showLabels", dc.showLabels),
+            fontSize: fontSize(objects, c, "fontSize", dc.fontSize),
+            color: readColor(objects, c, "color", dc.color),
+            rotation: readEnum(objects, c, "rotation", LABEL_ROTATIONS, dc.rotation),
+            labelInterval: Math.max(0, Math.round(readNumber(objects, c, "labelInterval", 0) ?? 0)),
+            showTitle: readProp(objects, c, "showTitle", dc.showTitle),
+            titleText: readProp<string>(objects, c, "titleText", dc.titleText),
+            titleFontSize: fontSize(objects, c, "titleFontSize", dc.titleFontSize),
+            titleColor: readColor(objects, c, "titleColor", dc.titleColor),
+            showLine: readProp(objects, c, "showLine", dc.showLine),
+            lineColor: readColor(objects, c, "lineColor", dc.lineColor),
+            showTicks: readProp(objects, c, "showTicks", dc.showTicks),
+            innerPadding: clamp(readNumber(objects, c, "innerPadding", dc.innerPadding) ?? 20, 0, 90),
         },
-        valueAxes: {
-            show: readProp(objects, "valueAxes", "show", d.valueAxes.show),
-            fontSize: clamp(readNumber(objects, "valueAxes", "fontSize", d.valueAxes.fontSize) ?? 9, 6, 40),
-            showTitles: readProp(objects, "valueAxes", "showTitles", d.valueAxes.showTitles),
-            gridlines: readProp(objects, "valueAxes", "gridlines", d.valueAxes.gridlines),
-            gridlineColor: readColor(objects, "valueAxes", "gridlineColor", d.valueAxes.gridlineColor),
+        columnAxis: parseValueAxis(objects, "columnAxis"),
+        lineAxis: parseValueAxis(objects, "lineAxis"),
+        gridlines: {
+            show: readProp(objects, "gridlines", "show", d.gridlines.show),
+            reference: readEnum(objects, "gridlines", "reference", SERIES_KINDS, d.gridlines.reference),
+            color: readColor(objects, "gridlines", "color", d.gridlines.color),
+            thickness: clamp(readNumber(objects, "gridlines", "thickness", d.gridlines.thickness) ?? 1, 0.5, 10),
+            style: readEnum(objects, "gridlines", "style", GRID_STYLES, d.gridlines.style),
         },
         dataLabels: {
-            fontSize: clamp(readNumber(objects, "dataLabels", "fontSize", d.dataLabels.fontSize) ?? 8, 6, 40),
+            fontSize: fontSize(objects, "dataLabels", "fontSize", d.dataLabels.fontSize),
             color: readColor(objects, "dataLabels", "color", d.dataLabels.color),
         },
         general: {

@@ -6,7 +6,7 @@ import { valueFormatter } from "powerbi-visuals-utils-formattingutils";
 
 import { ChartModel, SeriesModel } from "./data/types";
 import { emptyModel, transform } from "./data/dataTransform";
-import { planAxes, resolveScales, ResolvedScale } from "./scales/scaleResolver";
+import { gridReference, planAxes, resolveScales, ResolvedScale } from "./scales/scaleResolver";
 import { computeLayout, LegendItem } from "./rendering/layout";
 import { Renderer } from "./rendering/renderer";
 import { NumberFormatter, seriesTooltipFormatter, seriesValueFormatter } from "./utils/format";
@@ -123,8 +123,15 @@ export class Visual implements IVisual {
         const g = this.model.settings;
         g.legend.color = fg;
         g.categoryAxis.color = fg;
+        g.categoryAxis.titleColor = fg;
+        g.categoryAxis.lineColor = fg;
         g.dataLabels.color = fg;
-        g.valueAxes.gridlineColor = fg;
+        g.gridlines.color = fg;
+        for (const a of [g.columnAxis, g.lineAxis]) {
+            a.useSeriesColor = false;
+            a.color = fg;
+            a.lineColor = fg;
+        }
         for (const s of this.model.series) s.settings.color = fg;
     }
 
@@ -198,6 +205,8 @@ export class Visual implements IVisual {
             settings: model.settings,
             legendItems,
             categoryLabels: model.category.labels,
+            categoryName: model.category.displayName,
+            gridReference: gridReference(this.visible, this.scales, model.settings.gridlines.reference),
             axes,
             seriesByKey: new Map(this.visible.map(s => [s.key, s] as [string, SeriesModel])),
             hasWarnings: warnings.length > 0,

@@ -14,7 +14,9 @@ Run as part of `npm run build` and in CI (`.github/workflows/ci.yml`):
 `npm run harness` renders the production `Visual` class with synthetic data in a browser (fake host, not Power BI).
 Last checked for v0.1.0: five series with magnitudes from 10¹ to 10⁸ each use the full plot height; manual ranges with
 clipping indicators; negative columns and blanks; percent axis ticks; a 340×240 tile dropping outer axes; tooltip and
-selection dimming.
+selection dimming. Axis controls (feature/axis-controls): a chart with every axis, gridline and the legend hidden keeps
+all series on their own scales; a chart with neutral axis colours, a per-series axis title, vertical X labels, an X-axis
+title and dashed gridlines renders as configured.
 
 ## Power BI Desktop validation checklist
 
@@ -39,3 +41,5 @@ Line values). Record Desktop version, date and result for each item.
 | 13 | Theme change updates default colours | not run |
 | 14 | Settings persist after save/reopen and after reordering fields | not run |
 | 15 | Rendering performance with ~1,000+ categories | not run |
+| 16 | Column axis / Line axis / X-axis / Gridlines cards: each switch and option changes only the visible axis elements; series positions unchanged | not run |
+| 17 | All axes, gridlines and legend off: minimalist chart renders correctly | not run |

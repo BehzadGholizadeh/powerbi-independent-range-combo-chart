@@ -41,12 +41,68 @@ export interface SeriesSettings {
     scaleGroup: number;
     showAxis: boolean;
     axisPosition: AxisSide;
+    /** "" = series name */
+    axisTitle: string;
+}
+
+export type LabelRotation = "auto" | "0" | "45" | "90";
+export type LabelDensity = "auto" | "low" | "medium" | "high";
+export type GridStyle = "solid" | "dashed" | "dotted";
+
+/** X-axis. Visible-element settings only – categories are always laid out on the band scale. */
+export interface CategoryAxisSettings {
+    show: boolean;
+    showLabels: boolean;
+    fontSize: number;
+    color: string;
+    rotation: LabelRotation;
+    /** 0 = automatic thinning, N = show every N-th label */
+    labelInterval: number;
+    showTitle: boolean;
+    /** "" = name of the category field */
+    titleText: string;
+    titleFontSize: number;
+    titleColor: string;
+    showLine: boolean;
+    lineColor: string;
+    showTicks: boolean;
+    innerPadding: number;
+}
+
+/**
+ * Visible value axes of one series kind (Column axis ≈ Y-axis, Line axis ≈ secondary Y-axis).
+ * These settings never influence the internal per-series scales.
+ */
+export interface ValueAxisSettings {
+    show: boolean;
+    showLabels: boolean;
+    fontSize: number;
+    /** true: labels, title and line use each series' colour; false: `color` / `lineColor` */
+    useSeriesColor: boolean;
+    color: string;
+    showTitle: boolean;
+    titleFontSize: number;
+    showLine: boolean;
+    lineColor: string;
+    showTicks: boolean;
+    density: LabelDensity;
+}
+
+export interface GridlineSettings {
+    show: boolean;
+    /** which kind's first visible series provides the gridline positions */
+    reference: SeriesKind;
+    color: string;
+    thickness: number;
+    style: GridStyle;
 }
 
 export interface GlobalSettings {
     legend: { show: boolean; position: "top" | "bottom"; fontSize: number; color: string };
-    categoryAxis: { show: boolean; fontSize: number; color: string; innerPadding: number };
-    valueAxes: { show: boolean; fontSize: number; showTitles: boolean; gridlines: boolean; gridlineColor: string };
+    categoryAxis: CategoryAxisSettings;
+    columnAxis: ValueAxisSettings;
+    lineAxis: ValueAxisSettings;
+    gridlines: GridlineSettings;
     dataLabels: { fontSize: number; color: string };
     general: { showWarnings: boolean };
 }
