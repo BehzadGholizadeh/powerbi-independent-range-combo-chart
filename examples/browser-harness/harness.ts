@@ -1,0 +1,95 @@
+/*
+ * Visual smoke-test harness: renders the real Visual class in a browser with a minimal fake host.
+ * Build:  npm run harness   → open http://127.0.0.1:5178
+ */
+import powerbi from "powerbi-visuals-api";
+import { Visual } from "../../src/visual";
+import { buildDataView, MONTHS, MeasureSpec, sampleMeasures, seriesObjects } from "../../tests/fixtures/dataBuilders";
+
+const PALETTE = ["#118DFF", "#12239E", "#E66C37", "#6B007B", "#E044A7", "#744EC2", "#D9B300", "#D64550"];
+
+class Id {
+    constructor(public key: string) {}
+    equals(o: Id) { return o && o.key === this.key; }
+}
+
+function host(log: HTMLElement): powerbi.extensibility.visual.IVisualHost {
+    const colors = new Map<string, string>();
+    let selected: Id[] = [];
+    const tip = document.createElement("div");
+    tip.className = "tip";
+    document.body.appendChild(tip);
+    return {
+        locale: "en-US",
+        hostCapabilities: { allowInteractions: true },
+        createSelectionIdBuilder: () => {
+            let key = "all";
+            const b = { withCategory: (_c: unknown, i: number) => { key = `cat:${i}`; return b; }, createSelectionId: () => new Id(key) };
+            return b;
+        },
+        createSelectionManager: () => ({
+            select: (id: Id, multi: boolean) => {
+                selected = multi ? (selected.some(s => s.equals(id)) ? selected.filter(s => !s.equals(id)) : [...selected, id]) : (selected.length === 1 && selected[0].equals(id) ? [] : [id]);
+                log.textContent = `selected: ${selected.map(s => s.key).join(", ") || "(none)"}`;
+                return Promise.resolve(selected);
+            },
+            clear: () => { selected = []; log.textContent = "selected: (none)"; return Promise.resolve(); },
+            getSelectionIds: () => selected,
+            registerOnSelectCallback: () => undefined,
+            showContextMenu: () => Promise.resolve(),
+        }),
+        colorPalette: {
+            isHighContrast: false,
+            foreground: { value: "#000" },
+            getColor: (k: string) => {
+                if (!colors.has(k)) colors.set(k, PALETTE[colors.size % PALETTE.length]);
+                return { value: colors.get(k) };
+            },
+        },
+        tooltipService: {
+            enabled: () => true,
+            show: (o: powerbi.extensibility.TooltipShowOptions) => {
+                tip.style.display = "block";
+                tip.style.left = `${o.coordinates[0] + 20}px`;
+                tip.style.top = `${o.coordinates[1] + 20}px`;
+                tip.innerText = [o.dataItems![0]?.header, ...o.dataItems!.map(d => `${d.displayName}: ${d.value}`)].join("\n");
+            },
+            move: () => undefined,
+            hide: () => { tip.style.display = "none"; },
+        },
+        eventService: { renderingStarted: () => undefined, renderingFinished: () => undefined, renderingFailed: () => undefined },
+    } as unknown as powerbi.extensibility.visual.IVisualHost;
+}
+
+function mount(title: string, measures: MeasureSpec[], cats: powerbi.PrimitiveValue[], w: number, h: number) {
+    const wrap = document.createElement("section");
+    const t = document.createElement("h3");
+    t.textContent = title;
+    const el = document.createElement("div");
+    el.style.cssText = `width:${w}px;height:${h}px;position:relative;border:1px solid #ddd;background:#fff`;
+    const log = document.createElement("small");
+    wrap.append(t, el, log);
+    document.getElementById("root")!.appendChild(wrap);
+    const v = new Visual({ element: el, host: host(log) } as unknown as powerbi.extensibility.visual.VisualConstructorOptions);
+    v.update({ viewport: { width: w, height: h }, dataViews: [buildDataView(cats, measures)], type: 2 } as unknown as powerbi.extensibility.visual.VisualUpdateOptions);
+}
+
+// 1. The five metrics from the spec, all auto
+mount("1 · Five series, very different magnitudes (all Auto)", sampleMeasures(), MONTHS, 1100, 460);
+
+// 2. Manual ranges from the spec table + an out-of-range value
+const m2 = sampleMeasures().slice(0, 4);
+m2[0].objects = seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 500000000 });
+m2[1].objects = seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 50000, showAxis: true });
+m2[2].objects = seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 20, showLabels: true });
+m2[3].objects = seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 2000000, lineStyle: "dashed" });
+mount("2 · Manual ranges (Profit Margin max = 20 → values above are clipped ▲)", m2, MONTHS, 1100, 460);
+
+// 3. Negative values, blanks, data labels
+mount("3 · Negative values, blanks, labels", [
+    { name: "Net Profit", role: "columnValues", format: "#,0", values: [120, -40, 80, null, 150, -90, 60, 30, -10, 100, 140, 70], objects: seriesObjects({ showLabels: true }) },
+    { name: "Growth %", role: "lineValues", format: "0.0%", values: [0.05, -0.02, 0.03, 0.04, null, -0.06, 0.01, 0.02, 0.0, 0.07, 0.08, 0.03], objects: seriesObjects({ showLabels: true }) },
+], MONTHS, 800, 360);
+
+// 4. Small tile
+mount("4 · Small tile (outer axes dropped)", sampleMeasures(), MONTHS, 340, 240);

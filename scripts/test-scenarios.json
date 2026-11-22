@@ -1,0 +1,23 @@
+[
+  ["One Column series and one Line series", "integration › one column series and one line series; unit/model › one column + one line series"],
+  ["Multiple Column series", "integration › multiple column series are clustered side by side"],
+  ["Multiple Line series", "integration › multiple line series each get their own path"],
+  ["Multiple Column and Line series simultaneously", "integration › columns and lines together …; unit/model › multiple measures per well"],
+  ["Series with significantly different magnitudes", "integration › … all use the full plot height; unit/scaleResolver › every series gets its own domain"],
+  ["Independently configured ranges", "unit/scaleResolver › the example table from the spec; › changing one series' range never changes another"],
+  ["Auto range mode", "unit/rangeEngine › computeRange – auto mode"],
+  ["Manual range mode", "unit/rangeEngine › computeRange – manual mode; integration › axis tick labels reflect each series' own range"],
+  ["Negative values", "unit/rangeEngine (all-negative, mixed); unit/geometry › negative values grow down; integration › negative values draw below the zero line"],
+  ["Zero values", "unit/rangeEngine › all zeros; unit/geometry › zero values give zero-height bars"],
+  ["Missing and null values", "unit/model › null … become null; unit/geometry › blanks leave gaps / can be connected; integration › null / missing values; tooltips › (Blank)"],
+  ["Values outside manual ranges", "unit/rangeEngine › counts values outside; unit/geometry › clip / hide modes, extreme outlier; integration › clipped with indicators / hidden; tooltip › flags values outside"],
+  ["Invalid manual range", "unit/rangeEngine › invalid manual range … warning; integration › invalid manual range shows a visible warning"],
+  ["Hidden series", "integration › series hidden in the format pane; legend click toggles; hiding every series; unit/scaleResolver › hidden series are excluded"],
+  ["Resizing", "integration › re-renders to the new viewport; very small viewport hides outer axes; unit/layout › layout always fits the viewport"],
+  ["Tooltip correctness", "unit › tooltips; integration › hover shows all visible series for the category under the mouse"],
+  ["Selection and cross-filtering", "integration › click selects; ctrl-click; bookmarks; background click clears; context menu"],
+  ["Highlighting", "integration › cross-highlighting; unit/geometry › highlights; unit/model › highlights carried through"],
+  ["Keyboard and dashboard tiles", "integration › arrow keys …; legend items focusable; no selection when host disallows interactions"],
+  ["Format pane model", "unit › format pane model; integration › getFormattingModel returns a per-series container"],
+  ["Performance smoke test", "integration › thousands of categories render without error (3,000 categories)"]
+]
