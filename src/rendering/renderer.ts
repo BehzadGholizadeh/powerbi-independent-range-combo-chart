@@ -7,7 +7,7 @@ import { line as d3line } from "d3-shape";
 import { scaleBand } from "d3-scale";
 import { ChartModel, SeriesModel } from "../data/types";
 import { ResolvedScale } from "../scales/scaleResolver";
-import { ChartLayout, categoryIndexAt, LEGEND_SWATCH } from "./layout";
+import { axisSettingsFor, ChartLayout, categoryIndexAt, LEGEND_SWATCH } from "./layout";
 import { columnGeometry, labelStep, lineGeometry, Pt, seriesScale } from "./geometry";
 import { NumberFormatter } from "../utils/format";
 import { FONT_FAMILY, measureText, ptToPx, truncate } from "../utils/textMeasure";
@@ -188,17 +188,21 @@ export class Renderer {
     }
 
     private renderGrid(st: RenderState): void {
-        const s = st.model.settings.valueAxes;
-        const first = st.layout.axes[0];
-        const ticks = s.gridlines && first ? first.ticks : [];
-        const y = first ? seriesScale(first.spec.domain, st.layout.plot.h) : null;
+        // Gridlines come from an internal series scale (layout.grid), not from a visible axis,
+        // so they remain correct when axes are hidden.
+        const g = st.model.settings.gridlines;
+        const grid = st.layout.grid;
+        const y = grid ? seriesScale(grid.domain, st.layout.plot.h) : null;
+        const dash = g.style === "dashed" ? `${g.thickness * 4},${g.thickness * 3}` : g.style === "dotted" ? `${g.thickness},${g.thickness * 2}` : null;
         this.grid.attr("transform", `translate(${st.layout.plot.x},${st.layout.plot.y})`);
         this.grid.selectAll<SVGLineElement, number>("line")
-            .data(ticks)
+            .data(grid ? grid.ticks : [])
             .join("line")
+            .classed("msc-gridline", true)
             .attr("x1", 0).attr("x2", st.layout.plot.w)
             .attr("y1", t => Math.round(y!(t)) + 0.5).attr("y2", t => Math.round(y!(t)) + 0.5)
-            .attr("stroke", s.gridlineColor).attr("stroke-width", 1);
+            .attr("stroke", g.color).attr("stroke-width", g.thickness)
+            .attr("stroke-dasharray", dash);
     }
 
     private columnSeries(st: RenderState): SeriesModel[] {
@@ -366,8 +370,6 @@ export class Renderer {
 
     private renderAxes(st: RenderState): void {
         const { layout } = st;
-        const fontPx = ptToPx(st.model.settings.valueAxes.fontSize);
-        const showTitles = st.model.settings.valueAxes.showTitles;
         const plotY = layout.plot.y;
         const plotH = layout.plot.h;
 
@@ -375,31 +377,39 @@ export class Renderer {
             .data(layout.axes, d => d.spec.seriesKey)
             .join("g").classed("msc-axis", true)
             .attr("data-key", d => d.spec.seriesKey)
+            .attr("data-kind", d => d.spec.kind)
             .attr("data-side", d => d.spec.side)
             .attr("transform", d => `translate(${d.x},${plotY})`);
 
         groups.each((a, i, nodes) => {
             const g = select(nodes[i]);
+            const s = axisSettingsFor(st.model.settings, a.spec.kind);
+            const fontPx = ptToPx(s.fontSize);
+            const titlePx = ptToPx(s.titleFontSize);
+            const textColor = s.useSeriesColor ? a.spec.color : s.color;
+            const lineColor = s.useSeriesColor ? a.spec.color : s.lineColor;
             const dir = a.spec.side === "left" ? -1 : 1;
+            // Same per-series scale as the series itself: the axis is only a view of it.
             const y = seriesScale(a.spec.domain, plotH);
-            g.selectAll("line.msc-axis-line").data([0]).join("line").classed("msc-axis-line", true)
+
+            g.selectAll("line.msc-axis-line").data(s.showLine ? [0] : []).join("line").classed("msc-axis-line", true)
                 .attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", plotH)
-                .attr("stroke", a.spec.color).attr("stroke-width", 1.5);
-            g.selectAll<SVGLineElement, number>("line.msc-tick").data(a.ticks).join("line").classed("msc-tick", true)
+                .attr("stroke", lineColor).attr("stroke-width", 1.5);
+            g.selectAll<SVGLineElement, number>("line.msc-tick").data(s.showTicks ? a.ticks : []).join("line").classed("msc-tick", true)
                 .attr("x1", 0).attr("x2", dir * 4)
                 .attr("y1", t => y(t)).attr("y2", t => y(t))
-                .attr("stroke", a.spec.color);
-            g.selectAll<SVGTextElement, number>("text.msc-tick-label").data(a.ticks).join("text").classed("msc-tick-label", true)
-                .attr("x", dir * 7).attr("y", t => y(t)).attr("dy", "0.32em")
+                .attr("stroke", lineColor);
+            g.selectAll<SVGTextElement, number>("text.msc-tick-label").data(s.showLabels ? a.ticks : []).join("text").classed("msc-tick-label", true)
+                .attr("x", dir * a.labelOffset).attr("y", t => y(t)).attr("dy", "0.32em")
                 .attr("text-anchor", dir < 0 ? "end" : "start")
-                .attr("font-size", fontPx).attr("fill", a.spec.color)
+                .attr("font-size", fontPx).attr("fill", textColor)
                 .text(t => a.format(t));
-            const titleX = dir * (a.width - fontPx / 2 - 6);
-            const title = showTitles ? [truncate(a.spec.title, plotH, fontPx)] : [];
+            const titleX = dir * (a.width - titlePx / 2 - 6);
+            const title = s.showTitle ? [truncate(a.spec.title, plotH, titlePx)] : [];
             g.selectAll<SVGTextElement, string>("text.msc-axis-title").data(title).join("text").classed("msc-axis-title", true)
                 .attr("transform", `translate(${titleX},${plotH / 2}) rotate(${dir < 0 ? -90 : 90})`)
                 .attr("text-anchor", "middle").attr("dy", "0.32em")
-                .attr("font-size", fontPx).attr("font-weight", 600).attr("fill", a.spec.color)
+                .attr("font-size", titlePx).attr("font-weight", 600).attr("fill", textColor)
                 .text(t => t);
         });
     }
@@ -410,23 +420,37 @@ export class Renderer {
         const s = st.model.settings.categoryAxis;
         this.xAxis.attr("transform", `translate(${layout.plot.x},${layout.plot.y + layout.plot.h})`);
         const n = st.model.category.labels.length;
-        const idx = xa.show ? Array.from({ length: n }, (_, i) => i).filter(i => i % xa.step === 0) : [];
+        const shown = xa.show ? Array.from({ length: n }, (_, i) => i).filter(i => i % xa.step === 0) : [];
         const half = layout.xBand.bandwidth() / 2;
-        this.xAxis.selectAll<SVGLineElement, number>("line.msc-x-baseline").data(xa.show ? [0] : []).join("line")
+        const tick = xa.show && s.showTicks ? 4 : 0;
+        const cx = (i: number) => (layout.xBand(i) ?? 0) + half;
+
+        this.xAxis.selectAll<SVGLineElement, number>("line.msc-x-baseline").data(xa.show && s.showLine ? [0] : []).join("line")
             .classed("msc-x-baseline", true)
             .attr("x1", 0).attr("x2", layout.plot.w).attr("y1", 0.5).attr("y2", 0.5)
-            .attr("stroke", st.model.settings.valueAxes.gridlineColor);
+            .attr("stroke", s.lineColor);
+        this.xAxis.selectAll<SVGLineElement, number>("line.msc-x-tick").data(tick ? shown : []).join("line")
+            .classed("msc-x-tick", true)
+            .attr("x1", i => cx(i)).attr("x2", i => cx(i)).attr("y1", 0).attr("y2", tick)
+            .attr("stroke", s.lineColor);
         this.xAxis.selectAll<SVGTextElement, number>("text.msc-x-label")
-            .data(idx)
+            .data(xa.showLabels ? shown : [])
             .join("text").classed("msc-x-label", true)
             .attr("font-size", xa.fontPx)
             .attr("fill", s.color)
-            .attr("text-anchor", xa.rotated ? "end" : "middle")
-            .attr("transform", i => {
-                const x = (layout.xBand(i) ?? 0) + half;
-                return xa.rotated ? `translate(${x},${xa.fontPx}) rotate(-45)` : `translate(${x},${xa.fontPx + 3})`;
-            })
-            .text(i => truncate(st.model.category.labels[i], xa.rotated ? xa.maxLabelWidth : layout.xBand.step(), xa.fontPx));
+            .attr("text-anchor", xa.angle ? "end" : "middle")
+            .attr("dy", xa.angle === 90 ? "0.32em" : null)
+            .attr("transform", i => xa.angle
+                ? `translate(${cx(i)},${tick + (xa.angle === 90 ? 4 : xa.fontPx)}) rotate(-${xa.angle})`
+                : `translate(${cx(i)},${tick + xa.fontPx + 3})`)
+            .text(i => truncate(st.model.category.labels[i], xa.angle ? xa.maxLabelWidth : Math.max(xa.maxLabelWidth, layout.xBand.step()), xa.fontPx));
+        this.xAxis.selectAll<SVGTextElement, string>("text.msc-x-title")
+            .data(xa.titleY !== null ? [xa.titleText] : [])
+            .join("text").classed("msc-x-title", true)
+            .attr("x", layout.plot.w / 2).attr("y", xa.titleY ?? 0)
+            .attr("text-anchor", "middle")
+            .attr("font-size", xa.titleFontPx).attr("font-weight", 600).attr("fill", s.titleColor)
+            .text(t => truncate(t, layout.plot.w, xa.titleFontPx));
     }
 
     private renderLegend(st: RenderState): void {
@@ -481,7 +505,7 @@ export class Renderer {
     }
 
     private renderWarnings(st: RenderState): void {
-        const fontPx = ptToPx(st.model.settings.valueAxes.fontSize);
+        const fontPx = ptToPx(9);
         const text = st.warnings.length ? `⚠ ${st.warnings.join("  •  ")}` : "";
         this.warnings
             .attr("x", 4).attr("y", st.layout.warningsY)

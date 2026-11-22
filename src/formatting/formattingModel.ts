@@ -7,7 +7,7 @@
  * avoid depending on `const enum`s at runtime.
  */
 import powerbi from "powerbi-visuals-api";
-import { ChartModel, SeriesModel } from "../data/types";
+import { ChartModel, SeriesModel, ValueAxisSettings } from "../data/types";
 import { ResolvedScale } from "../scales/scaleResolver";
 
 type FM = powerbi.visuals.FormattingModel;
@@ -55,7 +55,7 @@ function dropdown(uid: string, displayName: string, descriptor: Descriptor, valu
 }
 
 const SERIES_PROPS_APPEARANCE = ["show", "color", "transparency", "lineWidth", "lineStyle", "showMarkers", "markerSize", "blanks", "showLabels", "displayUnits", "decimals"];
-const SERIES_PROPS_RANGE = ["rangeMode", "rangeMin", "rangeMax", "includeZero", "padding", "niceBounds", "outOfRange", "scaleGroup", "showAxis", "axisPosition"];
+const SERIES_PROPS_RANGE = ["rangeMode", "rangeMin", "rangeMax", "includeZero", "padding", "niceBounds", "outOfRange", "scaleGroup", "showAxis", "axisPosition", "axisTitle"];
 
 function seriesSelector(s: SeriesModel): powerbi.data.Selector {
     return { metadata: s.queryName };
@@ -124,6 +124,7 @@ function rangeSlices(s: SeriesModel, i: number, scale: ResolvedScale | undefined
         num(u("scaleGroup"), "Share scale with group (0 = own scale)", d("series", "scaleGroup", sel), st.scaleGroup, { min: 0, max: 99 }),
         toggle(u("showAxis"), "Show value axis", d("series", "showAxis", sel), st.showAxis),
         dropdown(u("axisPosition"), "Axis position", d("series", "axisPosition", sel), st.axisPosition),
+        text(u("axisTitle"), "Axis title", d("series", "axisTitle", sel), st.axisTitle, s.name),
     );
     return slices;
 }
@@ -152,6 +153,60 @@ function seriesCard(uid: string, displayName: string, series: SeriesModel[], pro
     };
 }
 
+function text(uid: string, displayName: string, descriptor: Descriptor, value: string, placeholder: string): Slice {
+    return { uid, displayName, control: { type: "TextInput", properties: { descriptor, value, placeholder } } };
+}
+
+type GroupSpec = [string, Slice[]];
+
+function descriptorOf(s: Slice): Descriptor {
+    return (s.control.properties as { descriptor: Descriptor }).descriptor;
+}
+
+/** Card with named groups (rendered as sections) and an optional On/Off switch bound to `<object>.show`. */
+function groupedCard(uid: string, displayName: string, objectName: string, groups: GroupSpec[], show?: boolean): Card {
+    const revert: Descriptor[] = [];
+    const card: Card = {
+        uid,
+        displayName,
+        groups: groups.map(([name, slices], i) => {
+            revert.push(...slices.map(descriptorOf));
+            return { uid: `${uid}_g${i}`, displayName: name, slices };
+        }),
+        revertToDefaultDescriptors: revert,
+    };
+    if (show !== undefined) {
+        const desc = d(objectName, "show");
+        card.topLevelToggle = { uid: `${uid}_show`, suppressDisplayName: true, control: { type: "ToggleSwitch", properties: { descriptor: desc, value: show } } };
+        revert.push(desc);
+    }
+    return card;
+}
+
+function valueAxisCard(uid: string, displayName: string, o: string, a: ValueAxisSettings): Card {
+    const values: Slice[] = [
+        toggle(`${uid}_showLabels`, "Labels", d(o, "showLabels"), a.showLabels),
+        num(`${uid}_fontSize`, "Text size", d(o, "fontSize"), a.fontSize, { min: 6, max: 40, unit: "pt" }),
+        toggle(`${uid}_useSeriesColor`, "Use series colors", d(o, "useSeriesColor"), a.useSeriesColor),
+    ];
+    if (!a.useSeriesColor) values.push(color(`${uid}_color`, "Text color", d(o, "color"), a.color));
+    values.push(dropdown(`${uid}_density`, "Label density", d(o, "density"), a.density));
+    const line: Slice[] = [toggle(`${uid}_showLine`, "Axis line", d(o, "showLine"), a.showLine)];
+    if (!a.useSeriesColor) line.push(color(`${uid}_lineColor`, "Line color", d(o, "lineColor"), a.lineColor));
+    line.push(toggle(`${uid}_showTicks`, "Tick marks", d(o, "showTicks"), a.showTicks));
+    const card = groupedCard(uid, displayName, o, [
+        ["Values", values],
+        ["Title", [
+            toggle(`${uid}_showTitle`, "Title", d(o, "showTitle"), a.showTitle),
+            num(`${uid}_titleFontSize`, "Title text size", d(o, "titleFontSize"), a.titleFontSize, { min: 6, max: 40, unit: "pt" }),
+        ]],
+        ["Axis line and ticks", line],
+    ], a.show);
+    // colour descriptors are revertible even while hidden
+    card.revertToDefaultDescriptors!.push(d(o, "color"), d(o, "lineColor"));
+    return card;
+}
+
 function simpleCard(uid: string, displayName: string, objectName: string, slices: Slice[], topToggle?: { value: boolean }): Card {
     const revert = slices.map(s => (s.control.properties as { descriptor: Descriptor }).descriptor);
     const card: Card = {
@@ -170,6 +225,7 @@ function simpleCard(uid: string, displayName: string, objectName: string, slices
 
 export function buildFormattingModel(model: ChartModel, scales: Map<string, ResolvedScale>): FM {
     const g = model.settings;
+    const x = g.categoryAxis;
     const series = distinctSeries(model);
     const cards: Card[] = [];
 
@@ -184,18 +240,41 @@ export function buildFormattingModel(model: ChartModel, scales: Map<string, Reso
         color("legend_color", "Text color", d("legend", "color"), g.legend.color),
     ], { value: g.legend.show }));
 
-    cards.push(simpleCard("xCard", "X-axis", "categoryAxis", [
-        num("x_fontSize", "Text size", d("categoryAxis", "fontSize"), g.categoryAxis.fontSize, { min: 6, max: 40, unit: "pt" }),
-        color("x_color", "Text color", d("categoryAxis", "color"), g.categoryAxis.color),
-        num("x_innerPadding", "Space between categories", d("categoryAxis", "innerPadding"), g.categoryAxis.innerPadding, { min: 0, max: 90, unit: "%" }),
-    ], { value: g.categoryAxis.show }));
+    cards.push(groupedCard("xCard", "X-axis", "categoryAxis", [
+        ["Values", [
+            toggle("x_showLabels", "Labels", d("categoryAxis", "showLabels"), x.showLabels),
+            num("x_fontSize", "Text size", d("categoryAxis", "fontSize"), x.fontSize, { min: 6, max: 40, unit: "pt" }),
+            color("x_color", "Text color", d("categoryAxis", "color"), x.color),
+            dropdown("x_rotation", "Label rotation", d("categoryAxis", "rotation"), x.rotation),
+            num("x_labelInterval", "Show every Nth label (0 = auto)", d("categoryAxis", "labelInterval"), x.labelInterval, { min: 0, max: 1000 }),
+        ]],
+        ["Title", [
+            toggle("x_showTitle", "Title", d("categoryAxis", "showTitle"), x.showTitle),
+            text("x_titleText", "Title text", d("categoryAxis", "titleText"), x.titleText, model.category.displayName || "Category field name"),
+            num("x_titleFontSize", "Title text size", d("categoryAxis", "titleFontSize"), x.titleFontSize, { min: 6, max: 40, unit: "pt" }),
+            color("x_titleColor", "Title color", d("categoryAxis", "titleColor"), x.titleColor),
+        ]],
+        ["Axis line and ticks", [
+            toggle("x_showLine", "Axis line", d("categoryAxis", "showLine"), x.showLine),
+            color("x_lineColor", "Line color", d("categoryAxis", "lineColor"), x.lineColor),
+            toggle("x_showTicks", "Tick marks", d("categoryAxis", "showTicks"), x.showTicks),
+        ]],
+        ["Layout", [
+            num("x_innerPadding", "Space between categories", d("categoryAxis", "innerPadding"), x.innerPadding, { min: 0, max: 90, unit: "%" }),
+        ]],
+    ], x.show));
 
-    cards.push(simpleCard("yCard", "Value axes", "valueAxes", [
-        num("y_fontSize", "Text size", d("valueAxes", "fontSize"), g.valueAxes.fontSize, { min: 6, max: 40, unit: "pt" }),
-        toggle("y_titles", "Axis titles", d("valueAxes", "showTitles"), g.valueAxes.showTitles),
-        toggle("y_grid", "Gridlines (first axis)", d("valueAxes", "gridlines"), g.valueAxes.gridlines),
-        color("y_gridColor", "Gridline color", d("valueAxes", "gridlineColor"), g.valueAxes.gridlineColor),
-    ], { value: g.valueAxes.show }));
+    cards.push(valueAxisCard("columnAxisCard", "Column axis (Y)", "columnAxis", g.columnAxis));
+    cards.push(valueAxisCard("lineAxisCard", "Line axis (secondary Y)", "lineAxis", g.lineAxis));
+
+    cards.push(groupedCard("gridCard", "Gridlines", "gridlines", [
+        ["Gridlines", [
+            dropdown("grid_reference", "Follow scale of first", d("gridlines", "reference"), g.gridlines.reference),
+            color("grid_color", "Color", d("gridlines", "color"), g.gridlines.color),
+            num("grid_thickness", "Thickness", d("gridlines", "thickness"), g.gridlines.thickness, { min: 0.5, max: 10, unit: "px" }),
+            dropdown("grid_style", "Style", d("gridlines", "style"), g.gridlines.style),
+        ]],
+    ], g.gridlines.show));
 
     cards.push(simpleCard("labelsCard", "Data label text", "dataLabels", [
         num("labels_fontSize", "Text size", d("dataLabels", "fontSize"), g.dataLabels.fontSize, { min: 6, max: 40, unit: "pt" }),
