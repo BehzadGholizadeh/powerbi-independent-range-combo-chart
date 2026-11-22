@@ -13,7 +13,10 @@
 | 9 | Visual text (warnings, landing message, ARIA labels) is **English only**. | Localization (`stringResources`) not implemented; `pbiviz package` lists it as a recommended feature. | Add `stringResources/*.resjson` and `host.createLocalizationManager()`. |
 | 10 | Format-pane number boxes accept any number; **range validity is reported in the chart**, not blocked in the pane. | The Formatting Model API has no cross-field validation (min < max). | Warning line + tooltip explain the fallback. |
 | 11 | Per-series "Series" drop-down containers require a Power BI version that supports Formatting Model containers (API 5.x hosts; current Desktop and service). | SDK feature. | Update Power BI Desktop. |
-| 12 | Not certified by Microsoft (AppSource certification is a separate submission process). | — | Distribute as an organisational visual. |
+| 12 | Axis **title text** is set per series, not per axis card; one *Use series colors* switch covers labels, title and line of all axes of a kind. | Each axis belongs to one series; a single card-level title would label every column axis identically. | Use *Series ranges & axes → Axis title*. |
+| 13 | X-axis rotation offers fixed angles (Auto, 0°, 45°, 90°); no word-wrapping of category labels. | Kept predictable; wrapping requires multi-line text layout in SVG. | Use 45°/90° or a label interval. |
+| 14 | Gridlines follow one series' scale (first visible column or line series). | With independent scales there is no shared value grid. | Choose the reference kind in the Gridlines card, or turn gridlines off. |
+| 15 | Not certified by Microsoft (AppSource certification is a separate submission process). | — | Distribute as an organisational visual. |
 
 ## What has *not* been verified
 

@@ -12,7 +12,7 @@ Status vocabulary used throughout the project:
 | **Validated (Desktop)** | manually verified in Power BI Desktop with the checklist in `test-report.md` |
 | **Released** | part of a tagged GitHub Release with a `.pbiviz` asset |
 
-## Current version: 0.1.0 (unreleased)
+## Current version: 0.1.0 (unreleased) + Unreleased changes (axis controls, #6)
 
 | Phase | Scope | Implemented | Tested (automated) | Validated (Desktop) | Released |
 |---|---|---|---|---|---|
@@ -20,17 +20,14 @@ Status vocabulary used throughout the project:
 | 1 | Data mapping and foundational rendering | ✅ | ✅ | ❌ | ❌ |
 | 2 | Multiple Column and Line series | ✅ | ✅ | ❌ | ❌ |
 | 3 | Independent range engine | ✅ | ✅ | ❌ | ❌ |
-| 4 | Formatting and configuration UI | partial — standard axis controls in progress | partial | ❌ | ❌ |
+| 4 | Formatting and configuration UI (incl. standard axis controls, #6) | ✅ | ✅ | ❌ | ❌ |
 | 5 | Interactions and tooltips | ✅ | ✅ | ❌ | ❌ |
 | 6 | Testing and validation | automated suite ✅ | ✅ | ❌ not started | ❌ |
 | 7 | Packaging and release | `.pbiviz` builds ✅ | n/a | ❌ | ❌ |
 
 ## Next milestone
 
-**Phase 4 — standard axis controls**: separate Column-axis and Line-axis cards, titles, labels, tick marks, axis line,
-gridline thickness/style, X-axis title, rotation and label density, all independent of the internal series scales.
-
-Then **Phase 6 — Power BI Desktop validation** using `examples/sample-data.csv` and the checklist in
+**Phase 6 — Power BI Desktop validation** using `examples/sample-data.csv` and the checklist in
 [test-report.md](test-report.md).
 
 ## Technical risks
@@ -39,6 +36,6 @@ Then **Phase 6 — Power BI Desktop validation** using `examples/sample-data.csv
 |---|---|---|---|
 | Behaviour differences between the fake host and Power BI Desktop (formatting containers, selection, tooltips) | medium | high | Phase 6 Desktop validation before any release |
 | Formatting containers unsupported in older Desktop versions | low | medium | document the minimum version found during validation |
-| Readability with many independent axes | medium | medium | axis controls (Phase 4), outer-axis dropping, data labels |
+| Readability with many independent axes | medium | medium | axis visibility controls, outer-axis dropping, data labels |
 | SVG performance with thousands of categories × many series | low | medium | data reduction, label/marker thinning; measure in Desktop |
 | Users misreading independent scales | medium | medium | per-series coloured axes, tooltips with real values, documentation |

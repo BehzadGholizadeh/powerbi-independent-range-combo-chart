@@ -56,10 +56,12 @@ Because there is no common value axis, read values from:
 | Card | What it holds |
 |---|---|
 | **Series** | Per series (choose it in the **Series** drop-down): Show, colour, transparency, line width & style, markers, blank handling, data labels, display units, decimal places |
-| **Series ranges & axes** | Per series: range mode, minimum, maximum, include zero, auto padding, nice rounding, values outside range, scale group, show value axis, axis position |
+| **Series ranges & axes** | Per series: range mode, minimum, maximum, include zero, auto padding, nice rounding, values outside range, scale group, show value axis, axis position, axis title |
 | **Legend** | On/off, top/bottom, text size and colour |
-| **X-axis** | On/off, text size and colour, space between categories |
-| **Value axes** | On/off for all value axes, text size, axis titles, gridlines (taken from the first axis), gridline colour |
+| **X-axis** | On/off; labels, text size/colour, rotation, label interval; title, title text/size/colour; axis line and colour; tick marks; space between categories |
+| **Column axis (Y)** | On/off for all column-series axes; labels, text size, series or custom colours, label density; title and title size; axis line; tick marks |
+| **Line axis (secondary Y)** | the same options for line-series axes |
+| **Gridlines** | On/off, which scale they follow (first column or first line series), colour, thickness, style |
 | **Data label text** | Text size and colour for all data labels |
 | **Range warnings** | Show/hide the red warning line under the chart |
 
@@ -130,13 +132,56 @@ Sometimes two series *should* be compared on one scale (Actual vs Target). Give 
 **Share scale with group** number. Their range becomes the union of their individual ranges, and only one axis
 is drawn for the group (titled with all member names). `0` (default) = own independent scale.
 
-## Value axes
+## Axes and gridlines
 
-* **Show value axis** and **Axis position** are per series (defaults: columns on the left, lines on the right).
-* Axes on the same side are stacked outward in field-well order; the first one is next to the plot.
-* If the visual is too narrow, the outermost axes are hidden (the plot keeps ≥ 40 % of the width) and the
-  warning line says how many were hidden. The series are still drawn and remain in tooltips.
-* **Value axes → Gridlines** are drawn from the first axis in the list.
+Every series always has an **internal scale** that positions it. A visible axis is only an optional *view* of that
+scale. You can therefore hide any or all axes — for a clean, minimalist chart — without changing where any column or
+line is drawn.
+
+### Which axes are shown
+
+An axis is drawn for a series when **both** are on:
+
+1. **Series ranges & axes → Show value axis** for that series (default: on), and
+2. the **Column axis (Y)** card switch for column series, or the **Line axis (secondary Y)** card switch for line series.
+
+| Goal | How |
+|---|---|
+| Hide all value axes | turn off the *Column axis* and *Line axis* cards |
+| Keep one axis per kind | leave the cards on, turn *Show value axis* off for the other series |
+| Hide the X-axis | turn off the *X-axis* card |
+| Fully minimalist chart | turn off X-axis, Column axis, Line axis, Gridlines (and Legend if wanted) |
+
+Axes on the same side are stacked outward in field-well order; **Axis position** (left/right) is per series.
+If the visual is too narrow, the outermost visible axes are hidden automatically (the plot keeps ≥ 40 % of the width)
+and the warning line says how many; the series are still drawn and remain in tooltips.
+
+### Value-axis formatting (Column axis / Line axis cards)
+
+| Group | Options |
+|---|---|
+| Values | Labels on/off, text size, **Use series colors** (on: labels, title and line use each series' colour; off: choose a text colour and line colour), label density (Auto / Low / Medium / High) |
+| Title | Title on/off, title text size. The title **text** is set per series in *Series ranges & axes → Axis title* (empty = series name). |
+| Axis line and ticks | Axis line on/off (+ colour when series colours are off), tick marks on/off |
+
+### X-axis formatting
+
+| Group | Options |
+|---|---|
+| Values | Labels on/off, text size, colour, rotation (Auto / Horizontal / 45° / Vertical), show every Nth label (0 = automatic thinning) |
+| Title | Title on/off (default off), title text (empty = category field name), size, colour |
+| Axis line and ticks | Axis line on/off and colour, tick marks on/off |
+| Layout | Space between categories |
+
+### Gridlines
+
+Gridlines follow the internal scale of the first visible column series (or the first visible line series, selectable),
+so they stay correct even when every axis is hidden. Colour, thickness and solid/dashed/dotted style are configurable.
+
+### Axis minimum and maximum
+
+An axis always shows exactly the display range of its series. Set the minimum/maximum (Auto or Manual) in
+**Series ranges & axes** for that series — there is no separate, conflicting axis range.
 
 ## Number formatting
 

@@ -2,7 +2,7 @@
 
 Generated 2026-11-22 by `npm run test:report` · Vitest 3.2.4 (jsdom) · Node v24.18.0
 
-**Automated result: 110 / 110 passed, 0 failed.**
+**Automated result: 137 / 137 passed, 0 failed.**
 
 > Automated tests use a fake Power BI host that follows the API typings. They do **not** replace validation in
 > Power BI Desktop — see the [Desktop checklist](#power-bi-desktop-validation-checklist), which has not been executed yet.
@@ -32,6 +32,9 @@ Generated 2026-11-22 by `npm run test:report` · Vitest 3.2.4 (jsdom) · Node v2
 | Keyboard and dashboard tiles | integration › arrow keys …; legend items focusable; no selection when host disallows interactions |
 | Format pane model | unit › format pane model; integration › getFormattingModel returns a per-series container |
 | Performance smoke test | integration › thousands of categories render without error (3,000 categories) |
+| Axis visibility (hide some or all axes) | unit/axisLayout › value axis visibility; integration/axisControls › same relative geometry with all axes shown and all axes hidden; per-series Show value axis off |
+| Axis formatting (labels, ticks, line, titles, colours, density, rotation, interval) | unit/axisLayout › X-axis controls, label density; integration/axisControls › value axis formatting, X-axis formatting |
+| Gridlines independent of visible axes | unit/axisLayout › gridlines follow an internal scale; integration/axisControls › gridlines |
 
 Range calculations are tested independently from rendering: `tests/unit/rangeEngine.test.ts` and
 `tests/unit/scaleResolver.test.ts` import only the pure range modules (no DOM, no host).
@@ -52,7 +55,9 @@ Run as part of `npm run build` and in CI (`.github/workflows/ci.yml`):
 `npm run harness` renders the production `Visual` class with synthetic data in a browser (fake host, not Power BI).
 Last checked for v0.1.0: five series with magnitudes from 10¹ to 10⁸ each use the full plot height; manual ranges with
 clipping indicators; negative columns and blanks; percent axis ticks; a 340×240 tile dropping outer axes; tooltip and
-selection dimming.
+selection dimming. Axis controls (feature/axis-controls): a chart with every axis, gridline and the legend hidden keeps
+all series on their own scales; a chart with neutral axis colours, a per-series axis title, vertical X labels, an X-axis
+title and dashed gridlines renders as configured.
 
 ## Power BI Desktop validation checklist
 
@@ -77,8 +82,28 @@ Line values). Record Desktop version, date and result for each item.
 | 13 | Theme change updates default colours | not run |
 | 14 | Settings persist after save/reopen and after reordering fields | not run |
 | 15 | Rendering performance with ~1,000+ categories | not run |
+| 16 | Column axis / Line axis / X-axis / Gridlines cards: each switch and option changes only the visible axis elements; series positions unchanged | not run |
+| 17 | All axes, gridlines and legend off: minimalist chart renders correctly | not run |
 
 ## All automated test cases
+
+### tests/integration/axisControls.test.ts — 13/13 passed
+
+| Suite | Test | Result |
+|---|---|---|
+| hiding axes never changes how series are positioned | same relative geometry with all axes shown and all axes hidden | ✅ pass |
+| hiding axes never changes how series are positioned | per-series 'Show value axis' off hides that axis only; the series is still drawn | ✅ pass |
+| value axis formatting | labels, tick marks, axis line and title can each be hidden | ✅ pass |
+| value axis formatting | custom label and line colours replace series colours when 'Use series colors' is off | ✅ pass |
+| value axis formatting | title font size and per-series title text | ✅ pass |
+| gridlines | drawn from the internal scale even when all axes are hidden | ✅ pass |
+| gridlines | thickness, style and colour are applied; can be turned off | ✅ pass |
+| X-axis formatting | title shows the category field name or custom text | ✅ pass |
+| X-axis formatting | vertical rotation, tick marks, label interval, axis line toggle | ✅ pass |
+| X-axis formatting | labels can be hidden while keeping the axis line | ✅ pass |
+| format pane | separate Column-axis, Line-axis and Gridlines cards with On/Off switches | ✅ pass |
+| format pane | custom colour pickers appear only when series colours are off | ✅ pass |
+| format pane | per-series axis title is in the Series ranges & axes card | ✅ pass |
 
 ### tests/integration/visual.test.ts — 32/32 passed
 
@@ -116,6 +141,25 @@ Line values). Record Desktop version, date and result for each item.
 | misc | high-contrast mode uses the theme foreground colour | ✅ pass |
 | misc | getFormattingModel returns a per-series container | ✅ pass |
 | misc | thousands of categories render without error | ✅ pass |
+
+### tests/unit/axisLayout.test.ts — 14/14 passed
+
+| Suite | Test | Result |
+|---|---|---|
+| value axis visibility | Column axis off removes only column axes and widens the plot | ✅ pass |
+| value axis visibility | Line axis off removes only line axes | ✅ pass |
+| value axis visibility | everything hidden: the plot uses the whole viewport | ✅ pass |
+| value axis visibility | hiding labels, ticks and titles shrinks the space reserved per axis | ✅ pass |
+| value axis visibility | label density changes the number of ticks | ✅ pass |
+| value axis visibility | per-series axis title overrides the series name | ✅ pass |
+| internal scales are independent of visible axes | resolved domains are identical whether axes are shown or hidden | ✅ pass |
+| internal scales are independent of visible axes | gridlines follow an internal scale and remain when every axis is hidden | ✅ pass |
+| internal scales are independent of visible axes | gridline reference can be the line scale; gridlines can be turned off | ✅ pass |
+| X-axis controls | rotation can be forced to horizontal, 45° or vertical | ✅ pass |
+| X-axis controls | forced horizontal labels are thinned instead of overlapping | ✅ pass |
+| X-axis controls | label interval shows every Nth label | ✅ pass |
+| X-axis controls | title uses the category field name unless text is set, and reserves height | ✅ pass |
+| X-axis controls | labels off keeps the axis line but frees the label height | ✅ pass |
 
 ### tests/unit/geometry.test.ts — 16/16 passed
 

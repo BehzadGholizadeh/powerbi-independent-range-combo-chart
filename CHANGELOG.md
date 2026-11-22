@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- Standard-style axis controls, independent of the internal per-series scales (#6):
+  - **Column axis (Y)** and **Line axis (secondary Y)** cards: on/off, labels on/off, text size, series or custom
+    colours, label density, title on/off and size, axis line on/off and colour, tick marks on/off.
+  - **X-axis** card: labels on/off, rotation (auto/0°/45°/90°), label interval, title on/off, text, size and colour,
+    axis line on/off and colour, tick marks.
+  - **Gridlines** card: on/off, reference scale (column or line), colour, thickness, solid/dashed/dotted.
+  - Per-series **Axis title** text.
+- 27 tests for axis visibility and formatting, including a check that hiding axes leaves series geometry unchanged.
+
+### Changed
+- Gridlines now follow an internal series scale instead of the first visible axis, so they work with all axes hidden.
+- Layout reserves space only for visible axis elements (labels, ticks, titles).
+
+### Removed
+- The `valueAxes` format object (replaced by `columnAxis`, `lineAxis`, `gridlines`). Pre-release change: value-axis
+  settings saved with v0.1.0 are not migrated.
+
 ## [0.1.0] - 2026-11-22
 
 First functional version. Not released; not yet validated in Power BI Desktop.
