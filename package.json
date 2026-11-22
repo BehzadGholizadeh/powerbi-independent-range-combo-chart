@@ -1,0 +1,43 @@
+{
+  "name": "powerbi-independent-range-combo-chart",
+  "description": "A Power BI custom visual featuring multi-series line and clustered column charts with independently configurable scales and display ranges.",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BehzadGholizadeh/powerbi-independent-range-combo-chart.git"
+  },
+  "license": "MIT",
+  "scripts": {
+    "start": "pbiviz start",
+    "package": "pbiviz package",
+    "build": "npm run typecheck && npm test && pbiviz package",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "harness": "node examples/browser-harness/build.mjs && node examples/browser-harness/serve.mjs",
+    "test:report": "node scripts/test-report.mjs"
+  },
+  "dependencies": {
+    "d3-array": "^3.2.4",
+    "d3-scale": "^4.0.2",
+    "d3-selection": "^3.0.0",
+    "d3-shape": "^3.2.0",
+    "powerbi-visuals-api": "5.11.1",
+    "powerbi-visuals-utils-formattingutils": "^6.1.1"
+  },
+  "devDependencies": {
+    "@types/d3-array": "^3.2.2",
+    "@types/d3-scale": "^4.0.9",
+    "@types/d3-selection": "^3.0.12",
+    "@types/d3-shape": "^3.2.0",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "eslint": "^9.11.1",
+    "eslint-plugin-powerbi-visuals": "^1.0.0",
+    "jsdom": "^26.1.0",
+    "powerbi-visuals-tools": "^7.2.1",
+    "typescript": "5.5.4",
+    "vitest": "^3.2.4"
+  },
+  "private": true
+}

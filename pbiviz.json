@@ -1,0 +1,26 @@
+{
+  "visual": {
+    "name": "multiScaleComboChart",
+    "displayName": "Independent Range Combo Chart",
+    "guid": "multiScaleComboChart6DC95E9D9A1242AAAA6AEEDCA40A75EE",
+    "visualClassName": "Visual",
+    "version": "0.1.0.0",
+    "description": "Line and clustered column chart with multiple column and line series, each with its own independently configurable value range (auto/manual), own optional axis, legend toggling, tooltips, cross-filtering and highlighting.",
+    "supportUrl": "https://github.com/BehzadGholizadeh/powerbi-independent-range-combo-chart/issues",
+    "gitHubUrl": "https://github.com/BehzadGholizadeh/powerbi-independent-range-combo-chart"
+  },
+  "apiVersion": "5.11.1",
+  "author": {
+    "name": "powerbi-independent-range-combo-chart contributors",
+    "email": "noreply@example.com"
+  },
+  "assets": {
+    "icon": "assets/icon.png"
+  },
+  "externalJS": null,
+  "style": "style/visual.less",
+  "capabilities": "capabilities.json",
+  "dependencies": null,
+  "stringResources": [],
+  "version": "0.1.0.0"
+}
