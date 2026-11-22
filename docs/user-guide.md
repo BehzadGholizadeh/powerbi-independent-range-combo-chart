@@ -1,0 +1,169 @@
+# User guide
+
+> Applies to v0.1.0. The visual has not yet been validated in Power BI Desktop; please report differences as issues.
+
+## Import the visual
+
+1. Get the `.pbiviz` file (GitHub Release asset, or `npm run build` → `dist/`).
+2. Power BI Desktop → **Visualizations** pane → **… (Get more visuals)** → **Import a visual from a file**.
+3. Select the file and confirm the prompt. The visual appears as **Independent Range Combo Chart**.
+
+In the Power BI service, import it the same way in an editable report, or ask an administrator to add it as an
+organisational visual.
+
+## Use it in a report
+
+1. Add the visual to the canvas.
+2. Drag a field to **X-axis (Category)** — e.g. Month, Store or Product.
+3. Drag one or more measures to **Column values** (each becomes a clustered column series).
+4. Drag one or more measures to **Line values** (each becomes a line series).
+5. Optionally drag measures to **Tooltips**.
+
+To try it with synthetic data, load [`examples/sample-data.csv`](../examples/sample-data.csv): Month → X-axis;
+SalesAmount, SalesQuantity → Column values; ProfitMarginPct, AvgBasketValue, CustomerCount → Line values.
+
+## Configure Column series and Line series
+
+Open the **Series** card and choose the series in the **Series** drop-down.
+
+| Setting | Column series | Line series |
+|---|---|---|
+| Show | ✅ | ✅ |
+| Fill / line colour | ✅ | ✅ |
+| Transparency | ✅ | ✅ |
+| Stroke width, line style (solid/dashed/dotted) | — | ✅ |
+| Show markers, marker size | — | ✅ |
+| Blank values (gap / connect) | — (blanks show no column) | ✅ |
+| Data labels, display units, decimal places | ✅ | ✅ |
+
+Range and axis settings for each series are in the **Series ranges & axes** card (below).
+
+## How the chart works
+
+Every series (each measure in **Column values** or **Line values**) is drawn against **its own vertical scale**.
+The bottom of the plot is that series' *minimum display value* and the top is its *maximum display value*.
+Changing one series' range never moves any other series.
+
+Because there is no common value axis, read values from:
+
+* the series' own **value axis** (drawn in the series colour, left or right, title = series name),
+* **data labels**, or
+* the **tooltip**, which always shows the real, unscaled value (and says *above/below display range* when a
+  value is outside a manual range).
+
+## Format pane overview
+
+| Card | What it holds |
+|---|---|
+| **Series** | Per series (choose it in the **Series** drop-down): Show, colour, transparency, line width & style, markers, blank handling, data labels, display units, decimal places |
+| **Series ranges & axes** | Per series: range mode, minimum, maximum, include zero, auto padding, nice rounding, values outside range, scale group, show value axis, axis position |
+| **Legend** | On/off, top/bottom, text size and colour |
+| **X-axis** | On/off, text size and colour, space between categories |
+| **Value axes** | On/off for all value axes, text size, axis titles, gridlines (taken from the first axis), gridline colour |
+| **Data label text** | Text size and colour for all data labels |
+| **Range warnings** | Show/hide the red warning line under the chart |
+
+The Series drop-down means the pane has the same size whether you bind 2 or 20 measures.
+Settings are stored on the measure itself, so re-ordering fields in the wells keeps each series' settings.
+
+## Range modes
+
+| Mode | Minimum | Maximum |
+|---|---|---|
+| **Auto** (default) | from data | from data |
+| **Manual (min & max)** | your value | your value |
+| **Manual minimum, auto maximum** | your value | from data |
+| **Auto minimum, manual maximum** | from data | your value |
+
+When you switch to a manual mode, the **Minimum/Maximum** boxes are pre-filled with the bound currently drawn.
+That pre-filled number is only stored once you edit it; until then the side keeps behaving automatically.
+
+### Options for the automatic side(s)
+
+| Option | Effect | Default (Column / Line) |
+|---|---|---|
+| **Include zero** | The range always contains 0, so columns start at 0. | On / Off |
+| **Auto padding %** | Extra space as % of the data span so points don't touch the edges. Never pads past 0 for all-positive (or all-negative) data. | 5 % / 10 % |
+| **Round to nice values** | Extends the automatic bound outward to a round tick value (e.g. 497 → 500). | On / On |
+
+*Tight range* = Include zero off, padding 0, nice rounding off.
+
+Manual values are **never** padded, rounded or zero-extended.
+
+### Invalid manual ranges
+
+If minimum ≥ maximum, the chart **does not change your numbers**. It shows that series with the automatic
+range and prints a warning under the chart, e.g.
+`Profit Margin: Manual minimum (100) must be less than manual maximum (50) – the automatic range is shown instead.`
+(The warning line can be turned off in **Range warnings**.)
+
+### Values outside a manual range — "Values outside range"
+
+| Setting | Columns | Lines |
+|---|---|---|
+| **Clip and show indicator** (default) | bar is cut at the plot edge; a ▲ or ▼ marker is drawn at the edge | the line is geometrically cut at the edge (slope preserved), no marker for the point, ▲/▼ at the edge |
+| **Hide point** | bar not drawn | point not drawn; the line breaks there (or bridges it if *Blank values = Connect*) |
+
+Tooltips still show the real value with *▲ above display range* / *▼ below display range*.
+
+### Columns and negative values
+
+Columns grow from 0 when 0 is inside the range; negative values grow downward. If the range doesn't include 0
+(e.g. manual 100–200), columns grow from the range edge nearest to 0.
+
+## Example — the four ranges from the requirement
+
+| Series | Well | Range mode | Minimum | Maximum |
+|---|---|---|---:|---:|
+| Sales Amount | Column values | Manual (min & max) | 0 | 500,000,000 |
+| Sales Quantity | Column values | Manual (min & max) | 0 | 50,000 |
+| Profit Margin | Line values | Manual (min & max) | 0 | 100 |
+| Average Basket Value | Line values | Manual (min & max) | 0 | 2,000,000 |
+
+1. Format pane → **Series ranges & axes**.
+2. **Series** drop-down → *Sales Amount (Column)* → Range mode *Manual (min & max)* → Minimum `0`, Maximum `500000000`.
+3. Repeat for the other three series. Customer Count can stay on *Auto*.
+
+## Sharing a scale between selected series (optional)
+
+Sometimes two series *should* be compared on one scale (Actual vs Target). Give them the same non-zero
+**Share scale with group** number. Their range becomes the union of their individual ranges, and only one axis
+is drawn for the group (titled with all member names). `0` (default) = own independent scale.
+
+## Value axes
+
+* **Show value axis** and **Axis position** are per series (defaults: columns on the left, lines on the right).
+* Axes on the same side are stacked outward in field-well order; the first one is next to the plot.
+* If the visual is too narrow, the outermost axes are hidden (the plot keeps ≥ 40 % of the width) and the
+  warning line says how many were hidden. The series are still drawn and remain in tooltips.
+* **Value axes → Gridlines** are drawn from the first axis in the list.
+
+## Number formatting
+
+* Tooltips use the measure's own format string (as defined in the model), full value, no display units.
+* Data labels and axis ticks use the series' **Display units** (Auto, None, Thousands, Millions, Billions, Trillions)
+  and **Decimal places** (empty = automatic). Auto chooses K from 10,000, M from 1,000,000, bn from 1,000,000,000.
+
+## Interaction
+
+| Action | Result |
+|---|---|
+| Hover anywhere over a category | one tooltip with all visible series for that category (+ Tooltips-well measures) |
+| Click a category | selects it and cross-filters/highlights other visuals; other categories are dimmed |
+| Ctrl/Shift + click | add/remove categories from the selection |
+| Click empty area / Esc | clear selection |
+| Right-click | Power BI context menu (drill through, include/exclude, …) |
+| Click a legend item | hides/shows that series for this session (struck-through in the legend); remaining series re-cluster |
+| Keyboard | Tab to the chart, ← → / Home / End to move between categories, Enter/Space to select, Esc to clear; legend items are Tab-focusable, Enter toggles |
+
+**Show** in the Series card hides a series permanently (saved with the report, removed from the legend).
+The legend click is a temporary, per-viewer toggle.
+
+When another visual cross-highlights this one, columns show the highlighted part in full colour over a faded
+full bar; line markers without a highlighted value are dimmed.
+
+## Themes and accessibility
+
+* Default series colours come from the report theme (data colours).
+* In Windows high-contrast mode all series and text use the high-contrast foreground colour.
+* The plot and legend items expose ARIA labels.
