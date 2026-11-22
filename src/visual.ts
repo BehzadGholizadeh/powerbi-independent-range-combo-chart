@@ -1,0 +1,224 @@
+"use strict";
+
+import powerbi from "powerbi-visuals-api";
+import "../style/visual.less";
+import { valueFormatter } from "powerbi-visuals-utils-formattingutils";
+
+import { ChartModel, SeriesModel } from "./data/types";
+import { emptyModel, transform } from "./data/dataTransform";
+import { planAxes, resolveScales, ResolvedScale } from "./scales/scaleResolver";
+import { computeLayout, LegendItem } from "./rendering/layout";
+import { Renderer } from "./rendering/renderer";
+import { NumberFormatter, seriesTooltipFormatter, seriesValueFormatter } from "./utils/format";
+import { buildTooltip } from "./interactions/tooltip";
+import { buildFormattingModel } from "./formatting/formattingModel";
+import { DEFAULT_TEXT_COLOR } from "./settings";
+
+import IVisual = powerbi.extensibility.visual.IVisual;
+import VisualConstructorOptions = powerbi.extensibility.visual.VisualConstructorOptions;
+import VisualUpdateOptions = powerbi.extensibility.visual.VisualUpdateOptions;
+import IVisualHost = powerbi.extensibility.visual.IVisualHost;
+import ISelectionManager = powerbi.extensibility.ISelectionManager;
+import ISelectionId = powerbi.visuals.ISelectionId;
+
+export class Visual implements IVisual {
+    private host: IVisualHost;
+    private root: HTMLElement;
+    private chartEl: HTMLElement;
+    private messageEl: HTMLElement;
+    private renderer: Renderer;
+    private selectionManager: ISelectionManager;
+
+    private model: ChartModel = emptyModel();
+    private visible: SeriesModel[] = [];
+    private scales = new Map<string, ResolvedScale>();
+    private formatters = new Map<string, NumberFormatter>();
+    private tooltipFormatters = new Map<string, NumberFormatter>();
+    private legendHidden = new Set<string>();
+    private selected = new Set<number>();
+    private viewport: powerbi.IViewport = { width: 0, height: 0 };
+
+    /** false e.g. on dashboard tiles: no selection / legend toggling there. */
+    private get allowInteractions(): boolean {
+        return this.host.hostCapabilities?.allowInteractions !== false;
+    }
+
+    constructor(options: VisualConstructorOptions) {
+        this.host = options.host;
+        this.root = options.element;
+        this.root.classList.add("msc-visual");
+        this.chartEl = document.createElement("div");
+        this.chartEl.className = "msc-chart";
+        this.messageEl = document.createElement("div");
+        this.messageEl.className = "msc-message";
+        this.root.appendChild(this.chartEl);
+        this.root.appendChild(this.messageEl);
+
+        this.selectionManager = this.host.createSelectionManager();
+        this.selectionManager.registerOnSelectCallback((ids: ISelectionId[]) => {
+            this.syncSelection(ids);
+            this.draw();
+        });
+
+        this.renderer = new Renderer(this.chartEl, {
+            onLegendClick: key => { if (this.allowInteractions) this.toggleLegend(key); },
+            onCategoryClick: (i, multi) => this.selectCategory(i, multi),
+            onBackgroundClick: () => {
+                if (!this.allowInteractions) return;
+                this.selectionManager.clear().then(() => {
+                    this.selected.clear();
+                    this.draw();
+                });
+            },
+            onHover: (i, e) => this.showTooltip(i, e),
+            onLeave: () => this.host.tooltipService.hide({ immediately: true, isTouchEvent: false }),
+            onContextMenu: (i, e) => {
+                if (!this.allowInteractions) return;
+                const id = i >= 0 ? this.model.category.identities[i] : ({} as ISelectionId);
+                this.selectionManager.showContextMenu(id, { x: e.clientX, y: e.clientY });
+            },
+        });
+    }
+
+    public update(options: VisualUpdateOptions): void {
+        this.host.eventService?.renderingStarted(options);
+        try {
+            this.viewport = options.viewport;
+            const dataView = options.dataViews?.[0];
+            this.model = transform(dataView, {
+                createCategoryId: (cat, i) => {
+                    const b = this.host.createSelectionIdBuilder();
+                    return (cat ? b.withCategory(cat, i) : b).createSelectionId();
+                },
+                defaultColor: queryName => this.host.colorPalette.getColor(queryName).value,
+                formatCategory: (v, col) => {
+                    if (v === null || v === undefined || v === "") return "(Blank)";
+                    return valueFormatter.format(v, col?.format, false, this.host.locale);
+                },
+            });
+            this.applyHighContrast();
+            const keys = new Set(this.model.series.map(s => s.key));
+            for (const k of [...this.legendHidden]) if (!keys.has(k)) this.legendHidden.delete(k);
+            this.syncSelection(this.selectionManager.getSelectionIds() as ISelectionId[]);
+            this.draw();
+            this.host.eventService?.renderingFinished(options);
+        } catch (e) {
+            this.host.eventService?.renderingFailed(options, String(e));
+            throw e;
+        }
+    }
+
+    public getFormattingModel(): powerbi.visuals.FormattingModel {
+        // Scales of all series with "Show" on, so empty manual boxes can be pre-filled with the drawn bound.
+        const all = resolveScales(this.model.series.filter(s => s.settings.show));
+        return buildFormattingModel(this.model, all);
+    }
+
+    // ------------------------------------------------------------------ internals
+
+    private applyHighContrast(): void {
+        const p = this.host.colorPalette;
+        if (!p.isHighContrast) return;
+        const fg = p.foreground.value;
+        const g = this.model.settings;
+        g.legend.color = fg;
+        g.categoryAxis.color = fg;
+        g.dataLabels.color = fg;
+        g.valueAxes.gridlineColor = fg;
+        for (const s of this.model.series) s.settings.color = fg;
+    }
+
+    private syncSelection(ids: ISelectionId[]): void {
+        this.selected.clear();
+        if (!ids?.length) return;
+        this.model.category.identities.forEach((id, i) => {
+            if (ids.some(s => s.equals(id))) this.selected.add(i);
+        });
+    }
+
+    private toggleLegend(key: string): void {
+        if (this.legendHidden.has(key)) this.legendHidden.delete(key);
+        else this.legendHidden.add(key);
+        this.draw();
+    }
+
+    private selectCategory(i: number, multi: boolean): void {
+        if (!this.allowInteractions) return;
+        const id = this.model.category.identities[i];
+        if (!id) return;
+        this.selectionManager.select(id, multi).then(ids => {
+            this.syncSelection(ids as ISelectionId[]);
+            this.draw();
+        });
+    }
+
+    private showTooltip(i: number, e: MouseEvent): void {
+        const rect = this.root.getBoundingClientRect();
+        this.host.tooltipService.show({
+            coordinates: [e.clientX - rect.left, e.clientY - rect.top],
+            isTouchEvent: false,
+            dataItems: buildTooltip({ model: this.model, visibleSeries: this.visible, scales: this.scales, locale: this.host.locale }, i, this.tooltipFormatters),
+            identities: [this.model.category.identities[i]],
+        });
+    }
+
+    private draw(): void {
+        const model = this.model;
+        const { width, height } = this.viewport;
+        const hasData = model.series.length > 0 && model.category.labels.length > 0;
+        if (!hasData) {
+            this.renderer.clear();
+            this.messageEl.style.display = "flex";
+            this.messageEl.textContent = model.series.length === 0
+                ? "Add a field to X-axis and one or more measures to Column values and/or Line values."
+                : "No data to display.";
+            return;
+        }
+        this.messageEl.style.display = "none";
+
+        const shown = model.series.filter(s => s.settings.show);
+        this.visible = shown.filter(s => !this.legendHidden.has(s.key));
+        this.scales = resolveScales(this.visible);
+        this.formatters = new Map(this.visible.map(s => [s.key, seriesValueFormatter(s, this.host.locale)]));
+        this.tooltipFormatters = new Map(this.visible.map(s => [s.key, seriesTooltipFormatter(s, this.host.locale)]));
+
+        const legendItems: LegendItem[] = shown.map(s => ({
+            key: s.key, name: s.name, kind: s.kind, color: s.settings.color, hidden: this.legendHidden.has(s.key),
+        }));
+
+        const warnings: string[] = [];
+        if (model.settings.general.showWarnings) {
+            for (const s of this.visible) {
+                for (const w of this.scales.get(s.key)?.range.warnings ?? []) warnings.push(`${s.name}: ${w}`);
+            }
+        }
+        const axes = planAxes(this.visible, this.scales);
+        const layoutInput = {
+            width, height,
+            settings: model.settings,
+            legendItems,
+            categoryLabels: model.category.labels,
+            axes,
+            seriesByKey: new Map(this.visible.map(s => [s.key, s] as [string, SeriesModel])),
+            hasWarnings: warnings.length > 0,
+            locale: this.host.locale,
+        };
+        let layout = computeLayout(layoutInput);
+        if (layout.droppedAxes > 0 && model.settings.general.showWarnings) {
+            warnings.push(`${layout.droppedAxes} value axis/axes hidden – not enough space (values still in tooltips)`);
+            if (!layoutInput.hasWarnings) layout = computeLayout({ ...layoutInput, hasWarnings: true });
+        }
+
+        this.renderer.render({
+            model,
+            visible: this.visible,
+            scales: this.scales,
+            layout,
+            legendHidden: this.legendHidden,
+            selected: this.selected,
+            warnings,
+            formatters: this.formatters,
+            textColor: model.settings.categoryAxis.color || DEFAULT_TEXT_COLOR,
+        });
+    }
+}

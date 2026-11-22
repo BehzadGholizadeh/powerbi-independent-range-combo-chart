@@ -1,0 +1,178 @@
+{
+    "dataRoles": [
+        {
+            "displayName": "X-axis (Category)",
+            "name": "category",
+            "kind": "Grouping",
+            "description": "Date, month, store, product … one field."
+        },
+        {
+            "displayName": "Column values",
+            "name": "columnValues",
+            "kind": "Measure",
+            "description": "One or more measures drawn as clustered columns. Each measure gets its own scale."
+        },
+        {
+            "displayName": "Line values",
+            "name": "lineValues",
+            "kind": "Measure",
+            "description": "One or more measures drawn as lines. Each measure gets its own scale."
+        },
+        {
+            "displayName": "Tooltips",
+            "name": "tooltips",
+            "kind": "Measure",
+            "description": "Extra measures shown in the tooltip only."
+        }
+    ],
+    "dataViewMappings": [
+        {
+            "conditions": [
+                { "category": { "max": 1 } }
+            ],
+            "categorical": {
+                "categories": {
+                    "for": { "in": "category" },
+                    "dataReductionAlgorithm": { "top": { "count": 5000 } }
+                },
+                "values": {
+                    "select": [
+                        { "bind": { "to": "columnValues" } },
+                        { "bind": { "to": "lineValues" } },
+                        { "bind": { "to": "tooltips" } }
+                    ]
+                }
+            }
+        }
+    ],
+    "objects": {
+        "series": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "color": { "type": { "fill": { "solid": { "color": true } } } },
+                "transparency": { "type": { "numeric": true } },
+                "lineWidth": { "type": { "numeric": true } },
+                "lineStyle": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "solid", "displayName": "Solid" },
+                            { "value": "dashed", "displayName": "Dashed" },
+                            { "value": "dotted", "displayName": "Dotted" }
+                        ]
+                    }
+                },
+                "showMarkers": { "type": { "bool": true } },
+                "markerSize": { "type": { "numeric": true } },
+                "blanks": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "gap", "displayName": "Leave a gap" },
+                            { "value": "connect", "displayName": "Connect across blanks" }
+                        ]
+                    }
+                },
+                "showLabels": { "type": { "bool": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1", "displayName": "None" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" }
+                        ]
+                    }
+                },
+                "decimals": { "type": { "numeric": true } },
+                "rangeMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "manual", "displayName": "Manual (min & max)" },
+                            { "value": "manualMin", "displayName": "Manual minimum, auto maximum" },
+                            { "value": "manualMax", "displayName": "Auto minimum, manual maximum" }
+                        ]
+                    }
+                },
+                "rangeMin": { "type": { "numeric": true } },
+                "rangeMax": { "type": { "numeric": true } },
+                "includeZero": { "type": { "bool": true } },
+                "padding": { "type": { "numeric": true } },
+                "niceBounds": { "type": { "bool": true } },
+                "outOfRange": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "clip", "displayName": "Clip and show indicator" },
+                            { "value": "hide", "displayName": "Hide point" }
+                        ]
+                    }
+                },
+                "scaleGroup": { "type": { "integer": true } },
+                "showAxis": { "type": { "bool": true } },
+                "axisPosition": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "left", "displayName": "Left" },
+                            { "value": "right", "displayName": "Right" }
+                        ]
+                    }
+                }
+            }
+        },
+        "legend": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "position": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "top", "displayName": "Top" },
+                            { "value": "bottom", "displayName": "Bottom" }
+                        ]
+                    }
+                },
+                "fontSize": { "type": { "formatting": { "fontSize": true } } },
+                "color": { "type": { "fill": { "solid": { "color": true } } } }
+            }
+        },
+        "categoryAxis": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "fontSize": { "type": { "formatting": { "fontSize": true } } },
+                "color": { "type": { "fill": { "solid": { "color": true } } } },
+                "innerPadding": { "type": { "numeric": true } }
+            }
+        },
+        "valueAxes": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "fontSize": { "type": { "formatting": { "fontSize": true } } },
+                "showTitles": { "type": { "bool": true } },
+                "gridlines": { "type": { "bool": true } },
+                "gridlineColor": { "type": { "fill": { "solid": { "color": true } } } }
+            }
+        },
+        "dataLabels": {
+            "properties": {
+                "fontSize": { "type": { "formatting": { "fontSize": true } } },
+                "color": { "type": { "fill": { "solid": { "color": true } } } }
+            }
+        },
+        "general": {
+            "properties": {
+                "showWarnings": { "type": { "bool": true } }
+            }
+        }
+    },
+    "supportsHighlight": true,
+    "supportsLandingPage": true,
+    "supportsEmptyDataView": true,
+    "supportsMultiVisualSelection": true,
+    "supportsKeyboardFocus": true,
+    "suppressDefaultTitle": false,
+    "tooltips": {
+        "supportedTypes": { "default": true, "canvas": true },
+        "roles": ["tooltips"]
+    },
+    "privileges": []
+}
