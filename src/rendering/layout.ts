@@ -12,11 +12,21 @@ import { measureText, ptToPx, truncate } from "../utils/textMeasure";
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
-export interface LegendItem { key: string; name: string; kind: SeriesKind; color: string; hidden: boolean }
+/**
+ * A legend entry. kind "control" is one of the All / None buttons (keys LEGEND_ALL / LEGEND_NONE).
+ * hidden = the series is switched off locally (checkbox cleared); it is not a Power BI filter.
+ */
+export interface LegendItem { key: string; name: string; kind: SeriesKind | "control"; color: string; hidden: boolean }
 export interface LegendItemLayout extends LegendItem { x: number; y: number; w: number; label: string }
 export interface LegendLayout { items: LegendItemLayout[]; height: number; rowHeight: number }
 
 export const LEGEND_SWATCH = 14;
+/** checkbox square drawn before each series swatch */
+export const LEGEND_CHECK = 11;
+export const LEGEND_ALL = "__legend_all";
+export const LEGEND_NONE = "__legend_none";
+/** x where a series item's text starts */
+export const LEGEND_TEXT_X = LEGEND_CHECK + 4 + LEGEND_SWATCH + 5;
 const LEGEND_GAP = 14;
 const LEGEND_MAX_ROWS = 3;
 
@@ -28,7 +38,7 @@ export function layoutLegend(items: LegendItem[], width: number, fontPx: number)
     const maxLabel = Math.max(40, width * 0.5);
     for (const it of items) {
         const label = truncate(it.name, maxLabel, fontPx);
-        const w = LEGEND_SWATCH + 5 + measureText(label, fontPx);
+        const w = it.kind === "control" ? measureText(label, fontPx) + 10 : LEGEND_TEXT_X + measureText(label, fontPx);
         if (x > 0 && x + w > width) {
             row++;
             x = 0;

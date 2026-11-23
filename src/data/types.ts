@@ -98,7 +98,7 @@ export interface GridlineSettings {
 }
 
 export interface GlobalSettings {
-    legend: { show: boolean; position: "top" | "bottom"; fontSize: number; color: string };
+    legend: { show: boolean; position: "top" | "bottom"; fontSize: number; color: string; showControls: boolean };
     categoryAxis: CategoryAxisSettings;
     columnAxis: ValueAxisSettings;
     lineAxis: ValueAxisSettings;
@@ -120,6 +120,15 @@ export interface SeriesModel {
     highlights: (number | null)[] | null;
     formatString: string | undefined;
     settings: SeriesSettings;
+    /**
+     * Legend member this series was generated for (dynamic series), or null for a traditional measure series.
+     * Dynamic series are keyed by member value, never by position, so re-ordering members keeps each one's state.
+     */
+    legendMember: string | null;
+    /** Where the format pane persists this series' settings (measure metadata, or the legend member's identity). */
+    selector: powerbi.data.Selector;
+    /** Series with the same settingsKey share one set of format-pane settings. */
+    settingsKey: string;
 }
 
 export interface TooltipExtra {
@@ -141,6 +150,8 @@ export interface ChartModel {
     tooltipExtras: TooltipExtra[];
     settings: GlobalSettings;
     hasHighlights: boolean;
+    /** Display name of the Legend field, or null when no Legend field is used. */
+    legendName: string | null;
 }
 
 export interface RangeResult {

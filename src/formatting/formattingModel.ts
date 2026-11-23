@@ -58,17 +58,20 @@ const SERIES_PROPS_APPEARANCE = ["show", "color", "transparency", "lineWidth", "
 const SERIES_PROPS_RANGE = ["rangeMode", "rangeMin", "rangeMax", "includeZero", "padding", "niceBounds", "outOfRange", "scaleGroup", "showAxis", "axisPosition", "axisTitle"];
 
 function seriesSelector(s: SeriesModel): powerbi.data.Selector {
-    return { metadata: s.queryName };
+    return s.selector;
 }
 
 function itemName(s: SeriesModel): string {
     return `${s.name} (${s.kind === "column" ? "Column" : "Line"})`;
 }
 
-/** Series that own a distinct metadata object (same measure in two wells shares one object). */
+/**
+ * Series that own a distinct settings object: the same measure in two wells shares its metadata object, and the
+ * column and line series of one legend member share that member's object.
+ */
 function distinctSeries(model: ChartModel): SeriesModel[] {
     const seen = new Set<string>();
-    return model.series.filter(s => (seen.has(s.queryName) ? false : (seen.add(s.queryName), true)));
+    return model.series.filter(s => (seen.has(s.settingsKey) ? false : (seen.add(s.settingsKey), true)));
 }
 
 function appearanceSlices(s: SeriesModel, i: number): Slice[] {
@@ -238,6 +241,7 @@ export function buildFormattingModel(model: ChartModel, scales: Map<string, Reso
         dropdown("legend_position", "Position", d("legend", "position"), g.legend.position),
         num("legend_fontSize", "Text size", d("legend", "fontSize"), g.legend.fontSize, { min: 6, max: 40, unit: "pt" }),
         color("legend_color", "Text color", d("legend", "color"), g.legend.color),
+        toggle("legend_showControls", "Show All / None buttons", d("legend", "showControls"), g.legend.showControls),
     ], { value: g.legend.show }));
 
     cards.push(groupedCard("xCard", "X-axis", "categoryAxis", [

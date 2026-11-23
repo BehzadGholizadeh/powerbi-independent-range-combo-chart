@@ -19,6 +19,12 @@
             "description": "One or more measures drawn as lines. Each measure gets its own scale."
         },
         {
+            "displayName": "Legend (dynamic series)",
+            "name": "legend",
+            "kind": "Grouping",
+            "description": "Optional. One field (e.g. an indicator selector). Every measure is evaluated once per legend item; a measure that varies by item becomes one series per item."
+        },
+        {
             "displayName": "Tooltips",
             "name": "tooltips",
             "kind": "Measure",
@@ -30,6 +36,9 @@
             "conditions": [
                 {
                     "category": {
+                        "max": 1
+                    },
+                    "legend": {
                         "max": 1
                     }
                 }
@@ -46,23 +55,31 @@
                     }
                 },
                 "values": {
-                    "select": [
-                        {
-                            "bind": {
-                                "to": "columnValues"
+                    "group": {
+                        "by": "legend",
+                        "select": [
+                            {
+                                "bind": {
+                                    "to": "columnValues"
+                                }
+                            },
+                            {
+                                "bind": {
+                                    "to": "lineValues"
+                                }
+                            },
+                            {
+                                "bind": {
+                                    "to": "tooltips"
+                                }
                             }
-                        },
-                        {
-                            "bind": {
-                                "to": "lineValues"
-                            }
-                        },
-                        {
-                            "bind": {
-                                "to": "tooltips"
+                        ],
+                        "dataReductionAlgorithm": {
+                            "top": {
+                                "count": 60
                             }
                         }
-                    ]
+                    }
                 }
             }
         }
@@ -303,6 +320,11 @@
                                 "color": true
                             }
                         }
+                    }
+                },
+                "showControls": {
+                    "type": {
+                        "bool": true
                     }
                 }
             }

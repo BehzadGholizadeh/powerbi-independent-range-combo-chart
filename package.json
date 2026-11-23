@@ -1,7 +1,7 @@
 {
   "name": "powerbi-independent-range-combo-chart",
   "description": "A Power BI custom visual featuring multi-series line and clustered column charts with independently configurable scales and display ranges.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/BehzadGholizadeh/powerbi-independent-range-combo-chart.git"

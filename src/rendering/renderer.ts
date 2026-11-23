@@ -7,7 +7,7 @@ import { line as d3line } from "d3-shape";
 import { scaleBand } from "d3-scale";
 import { ChartModel, SeriesModel } from "../data/types";
 import { ResolvedScale } from "../scales/scaleResolver";
-import { axisSettingsFor, ChartLayout, categoryIndexAt, LEGEND_SWATCH } from "./layout";
+import { axisSettingsFor, ChartLayout, categoryIndexAt, LEGEND_CHECK, LEGEND_SWATCH, LEGEND_TEXT_X } from "./layout";
 import { columnGeometry, labelStep, lineGeometry, Pt, seriesScale } from "./geometry";
 import { NumberFormatter } from "../utils/format";
 import { FONT_FAMILY, measureText, ptToPx, truncate } from "../utils/textMeasure";
@@ -453,6 +453,11 @@ export class Renderer {
             .text(t => truncate(t, layout.plot.w, xa.titleFontPx));
     }
 
+    /**
+     * Checkbox-style legend: a click (no Ctrl needed) switches one series on/off locally and leaves every other
+     * item as it is. All / None switch every series. Nothing here calls the selection manager, so the legend never
+     * filters or highlights other visuals.
+     */
     private renderLegend(st: RenderState): void {
         const l = st.layout.legend;
         const fs = st.model.settings.legend;
@@ -467,13 +472,16 @@ export class Renderer {
                 g.append("text").classed("msc-legend-text", true);
                 return g;
             })
+            .classed("msc-legend-control", d => d.kind === "control")
             .attr("data-key", d => d.key)
             .attr("transform", d => `translate(${d.x},${d.y})`)
-            .attr("opacity", d => (d.hidden ? 0.4 : 1))
+            .attr("opacity", d => (d.hidden && d.kind !== "control" ? 0.55 : 1))
             .attr("tabindex", 0)
-            .attr("role", "button")
-            .attr("aria-pressed", d => String(!d.hidden))
-            .attr("aria-label", d => `${d.name} (${d.kind}). Press Enter to ${d.hidden ? "show" : "hide"}.`)
+            .attr("role", d => (d.kind === "control" ? "button" : "checkbox"))
+            .attr("aria-checked", d => (d.kind === "control" ? null : String(!d.hidden)))
+            .attr("aria-label", d => (d.kind === "control"
+                ? `${d.name === "All" ? "Show" : "Hide"} all series`
+                : `${d.name} (${d.kind}). ${d.hidden ? "Hidden" : "Shown"}. Press Enter or Space to ${d.hidden ? "show" : "hide"}.`))
             .on("click", (e: MouseEvent, d) => {
                 e.stopPropagation();
                 this.callbacks.onLegendClick(d.key);
@@ -486,20 +494,33 @@ export class Renderer {
             });
         items.select<SVGRectElement>("rect.msc-legend-hit").attr("width", d => d.w).attr("height", l.rowHeight);
         items.select<SVGTextElement>("text.msc-legend-text")
-            .attr("x", LEGEND_SWATCH + 5).attr("y", l.rowHeight / 2).attr("dy", "0.32em")
+            .attr("x", d => (d.kind === "control" ? 5 : LEGEND_TEXT_X)).attr("y", l.rowHeight / 2).attr("dy", "0.32em")
             .attr("font-size", fontPx).attr("fill", fs.color)
-            .attr("text-decoration", d => (d.hidden ? "line-through" : null))
+            .attr("font-weight", d => (d.kind === "control" ? 600 : null))
+            .attr("text-decoration", d => (d.kind === "control" ? "underline" : null))
             .text(d => d.label);
         items.select<SVGGElement>("g.msc-legend-swatch").each((d, i, nodes) => {
             const g = select(nodes[i]);
             g.selectAll("*").remove();
+            if (d.kind === "control") return;
             const cy = l.rowHeight / 2;
+            g.append("rect").classed("msc-legend-check", true)
+                .attr("x", 0.5).attr("y", cy - LEGEND_CHECK / 2).attr("width", LEGEND_CHECK).attr("height", LEGEND_CHECK).attr("rx", 2)
+                .attr("stroke", d.hidden ? fs.color : d.color).attr("stroke-width", 1)
+                .attr("fill", d.hidden ? "transparent" : d.color)
+                .attr("data-checked", String(!d.hidden));
+            if (!d.hidden) {
+                g.append("path").classed("msc-legend-tick", true)
+                    .attr("d", `M2.5,${cy} l2.5,2.5 l4.5,-5`)
+                    .attr("fill", "none").attr("stroke", "#FFFFFF").attr("stroke-width", 1.6);
+            }
+            const x0 = LEGEND_CHECK + 4;
             if (d.kind === "column") {
-                g.append("rect").attr("x", 1).attr("y", cy - 5).attr("width", 10).attr("height", 10).attr("rx", 1).attr("fill", d.color);
+                g.append("rect").attr("x", x0 + 2).attr("y", cy - 5).attr("width", 10).attr("height", 10).attr("rx", 1).attr("fill", d.color);
             } else {
-                g.append("line").attr("x1", 0).attr("x2", LEGEND_SWATCH).attr("y1", cy).attr("y2", cy)
+                g.append("line").attr("x1", x0).attr("x2", x0 + LEGEND_SWATCH).attr("y1", cy).attr("y2", cy)
                     .attr("stroke", d.color).attr("stroke-width", 2);
-                g.append("circle").attr("cx", LEGEND_SWATCH / 2).attr("cy", cy).attr("r", 3).attr("fill", d.color);
+                g.append("circle").attr("cx", x0 + LEGEND_SWATCH / 2).attr("cy", cy).attr("r", 3).attr("fill", d.color);
             }
         });
     }

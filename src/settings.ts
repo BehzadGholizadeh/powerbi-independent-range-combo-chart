@@ -124,7 +124,7 @@ function defaultValueAxis(): ValueAxisSettings {
 
 export function defaultGlobalSettings(): GlobalSettings {
     return {
-        legend: { show: true, position: "top", fontSize: 9, color: DEFAULT_TEXT_COLOR },
+        legend: { show: true, position: "top", fontSize: 9, color: DEFAULT_TEXT_COLOR, showControls: true },
         categoryAxis: {
             show: true, showLabels: true, fontSize: 9, color: DEFAULT_TEXT_COLOR, rotation: "auto", labelInterval: 0,
             showTitle: false, titleText: "", titleFontSize: 9, titleColor: DEFAULT_TEXT_COLOR,
@@ -168,6 +168,7 @@ export function parseGlobalSettings(objects: Objects): GlobalSettings {
             position: readEnum(objects, "legend", "position", ["top", "bottom"] as const, d.legend.position),
             fontSize: fontSize(objects, "legend", "fontSize", d.legend.fontSize),
             color: readColor(objects, "legend", "color", d.legend.color),
+            showControls: readProp(objects, "legend", "showControls", d.legend.showControls),
         },
         categoryAxis: {
             show: readProp(objects, c, "show", dc.show),

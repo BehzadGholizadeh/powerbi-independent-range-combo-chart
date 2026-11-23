@@ -7,7 +7,7 @@ import { valueFormatter } from "powerbi-visuals-utils-formattingutils";
 import { ChartModel, SeriesModel } from "./data/types";
 import { emptyModel, transform } from "./data/dataTransform";
 import { gridReference, planAxes, resolveScales, ResolvedScale } from "./scales/scaleResolver";
-import { computeLayout, LegendItem } from "./rendering/layout";
+import { computeLayout, LEGEND_ALL, LEGEND_NONE, LegendItem } from "./rendering/layout";
 import { Renderer } from "./rendering/renderer";
 import { NumberFormatter, seriesTooltipFormatter, seriesValueFormatter } from "./utils/format";
 import { buildTooltip } from "./interactions/tooltip";
@@ -90,7 +90,8 @@ export class Visual implements IVisual {
                     const b = this.host.createSelectionIdBuilder();
                     return (cat ? b.withCategory(cat, i) : b).createSelectionId();
                 },
-                defaultColor: queryName => this.host.colorPalette.getColor(queryName).value,
+                defaultColor: colorKey => this.host.colorPalette.getColor(colorKey).value,
+                createSeriesId: (values, group) => this.host.createSelectionIdBuilder().withSeries(values, group).createSelectionId(),
                 formatCategory: (v, col) => {
                     if (v === null || v === undefined || v === "") return "(Blank)";
                     return valueFormatter.format(v, col?.format, false, this.host.locale);
@@ -143,8 +144,14 @@ export class Visual implements IVisual {
         });
     }
 
+    /**
+     * Local series visibility. Independent per item (no Ctrl needed); never touches the selection manager, so
+     * report filters and other visuals are not affected. Keys are stable (measure + legend member value).
+     */
     private toggleLegend(key: string): void {
-        if (this.legendHidden.has(key)) this.legendHidden.delete(key);
+        if (key === LEGEND_ALL) this.legendHidden.clear();
+        else if (key === LEGEND_NONE) for (const s of this.model.series) this.legendHidden.add(s.key);
+        else if (this.legendHidden.has(key)) this.legendHidden.delete(key);
         else this.legendHidden.add(key);
         this.draw();
     }
@@ -192,6 +199,12 @@ export class Visual implements IVisual {
         const legendItems: LegendItem[] = shown.map(s => ({
             key: s.key, name: s.name, kind: s.kind, color: s.settings.color, hidden: this.legendHidden.has(s.key),
         }));
+        if (model.settings.legend.showControls && shown.length > 1 && this.allowInteractions) {
+            legendItems.unshift(
+                { key: LEGEND_ALL, name: "All", kind: "control", color: "", hidden: false },
+                { key: LEGEND_NONE, name: "None", kind: "control", color: "", hidden: false },
+            );
+        }
 
         const warnings: string[] = [];
         if (model.settings.general.showWarnings) {
