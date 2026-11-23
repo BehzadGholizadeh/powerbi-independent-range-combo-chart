@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-22_
+_Last updated: 2026-11-23_
 
 Status vocabulary used throughout the project:
 
@@ -22,6 +22,7 @@ Status vocabulary used throughout the project:
 | 3 | Independent range engine | ✅ | ✅ | ❌ | ❌ |
 | 4 | Formatting and configuration UI (incl. standard axis controls, #6) | ✅ | ✅ | ❌ | ❌ |
 | 5 | Interactions and tooltips | ✅ | ✅ | ❌ | ❌ |
+| 4b | Dynamic multi-select Legend (#11) — branch `feature/dynamic-multiselect-legend`, not merged | ✅ (branch) | ✅ | ❌ | ❌ |
 | 6 | Testing and validation | automated suite ✅ | ✅ | ❌ not started | ❌ |
 | 7 | Packaging and release | `.pbiviz` builds ✅ | n/a | ❌ | ❌ |
 
@@ -36,6 +37,8 @@ Status vocabulary used throughout the project:
 |---|---|---|---|
 | Behaviour differences between the fake host and Power BI Desktop (formatting containers, selection, tooltips) | medium | high | Phase 6 Desktop validation before any release |
 | Formatting containers unsupported in older Desktop versions | low | medium | document the minimum version found during validation |
+| Per-legend-item settings (selector from `withSeries`) not stored/returned by Desktop as expected | medium | high | Desktop checklist items 22–23 before merging/releasing |
+| Grouped data view differs from the fake (e.g. objects location, group naming) | medium | high | Desktop checklist items 18–26 |
 | Readability with many independent axes | medium | medium | axis visibility controls, outer-axis dropping, data labels |
 | SVG performance with thousands of categories × many series | low | medium | data reduction, label/marker thinning; measure in Desktop |
 | Users misreading independent scales | medium | medium | per-series coloured axes, tooltips with real values, documentation |

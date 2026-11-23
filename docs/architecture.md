@@ -34,16 +34,35 @@ The visual renders into its own SVG; no iframe or external page is used.
 ## 2. Data mapping
 
 ```
-dataRoles: category (Grouping, max 1) · columnValues (Measure, N) · lineValues (Measure, N) · tooltips (Measure, N)
+dataRoles: category (Grouping, max 1) · columnValues (Measure, N) · lineValues (Measure, N)
+           · legend (Grouping, max 1, optional) · tooltips (Measure, N)
 dataViewMappings.categorical:
   categories: for category, dataReductionAlgorithm top 5000
-  values: select [columnValues, lineValues, tooltips]
+  values: group by legend, select [columnValues, lineValues, tooltips], dataReductionAlgorithm top 60
 ```
+
+Without a Legend field Power BI returns an ungrouped data view (`values.source` undefined), handled exactly as
+before. With a Legend field every measure is evaluated per legend item (`values.grouped()`), and the visual never
+evaluates DAX itself. The capabilities schema allows only one `group.by` role per data view, so Column values and
+Line values share one Legend field. See [dynamic-legend.md](dynamic-legend.md#why-there-is-one-legend-field).
+
+**Dynamic series rules** (`transform`, `src/data/dataTransform.ts`):
+
+* A measure is *split* when it has ≥ 2 legend items and their values differ, or when there is exactly 1 item.
+  Otherwise (identical for every item) it is a regular series.
+* A split (measure, item) pair with no values (and no highlights) is skipped.
+* Key `kind|queryName|m:<item value>`: stable under re-ordering. Name = formatted item value, plus
+  `· <measure>` when two series would otherwise share a name.
+* Settings are read from `group.objects` and written through the selector of
+  `createSelectionIdBuilder().withSeries(values, group)`. `settingsKey` dedupes Format-pane entries that share one
+  object.
+* Default colour = `colorPalette.getColor(<item label>)`.
 
 `src/data/dataTransform.ts` converts the `DataView` into a `ChartModel`:
 
 * category labels (formatted with the column's format string and the host locale) and one `ISelectionId` per category;
-* one `SeriesModel` per (measure, role) — key `column|<queryName>` or `line|<queryName>`;
+* one `SeriesModel` per (measure, role), or per (measure, role, legend item) for dynamic series. Key
+  `column|<queryName>` / `line|<queryName>[|m:<item>]`, plus `selector` and `settingsKey` for the Format pane;
 * values normalised to `number | null` (null, undefined, empty string, NaN, non-numeric → `null`);
 * highlights, format string and parsed per-series settings.
 
@@ -140,7 +159,7 @@ range values are passed through untouched.
 | Bookmarks | `registerOnSelectCallback` re-syncs the selection |
 | Context menu | `selectionManager.showContextMenu` |
 | Highlighting | from `highlights[]` |
-| Legend | click / Enter toggles session visibility |
+| Legend | checkbox per series: click / Enter / Space toggles that series only; All / None buttons; local state keyed by series key, never sent to the selection manager |
 | Keyboard | overlay is focusable: ← → Home End move, Enter/Space select, Esc clear |
 | Dashboard tiles | all of the above disabled when `allowInteractions` is false |
 

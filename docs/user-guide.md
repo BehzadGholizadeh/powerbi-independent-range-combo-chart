@@ -17,7 +17,10 @@ organisational visual.
 2. Drag a field to **X-axis (Category)** — e.g. Month, Store or Product.
 3. Drag one or more measures to **Column values** (each becomes a clustered column series).
 4. Drag one or more measures to **Line values** (each becomes a line series).
-5. Optionally drag measures to **Tooltips**.
+5. Optionally drag a field to **Legend (dynamic series)**. Each measure that varies by legend item is drawn once
+   per item, e.g. one SWITCH-based measure × an Indicator field → one series per indicator. See
+   [Dynamic series with the Legend field](dynamic-legend.md).
+6. Optionally drag measures to **Tooltips**.
 
 To try it with synthetic data, load [`examples/sample-data.csv`](../examples/sample-data.csv): Month → X-axis;
 SalesAmount, SalesQuantity → Column values; ProfitMarginPct, AvgBasketValue, CustomerCount → Line values.
@@ -198,11 +201,12 @@ An axis always shows exactly the display range of its series. Set the minimum/ma
 | Ctrl/Shift + click | add/remove categories from the selection |
 | Click empty area / Esc | clear selection |
 | Right-click | Power BI context menu (drill through, include/exclude, …) |
-| Click a legend item | hides/shows that series for this session (struck-through in the legend); remaining series re-cluster |
-| Keyboard | Tab to the chart, ← → / Home / End to move between categories, Enter/Space to select, Esc to clear; legend items are Tab-focusable, Enter toggles |
+| Click a legend item (checkbox) | hides/shows **that** series only for this session; other items keep their state (no Ctrl needed); remaining series re-cluster |
+| **All** / **None** in the legend | show every series (also resets the legend) / hide every series |
+| Keyboard | Tab to the chart, ← → / Home / End to move between categories, Enter/Space to select, Esc to clear; legend items are Tab-focusable, Enter or Space toggles |
 
 **Show** in the Series card hides a series permanently (saved with the report, removed from the legend).
-The legend click is a temporary, per-viewer toggle.
+The legend click is a temporary, per-viewer toggle. It does not filter other visuals or change report filters.
 
 When another visual cross-highlights this one, columns show the highlighted part in full colour over a faded
 full bar; line markers without a highlighted value are dimmed.

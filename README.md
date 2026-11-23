@@ -3,7 +3,7 @@
 A Power BI custom visual featuring multi-series line and clustered column charts with independently configurable
 scales and display ranges.
 
-> **Status: v0.1.0 — functional pre-release.** The visual builds, packages and passes its automated test suite.
+> **Status: v0.2.0 — functional pre-release** (dynamic Legend on branch `feature/dynamic-multiselect-legend`). The visual builds, packages and passes its automated test suite.
 > It has **not yet been validated in Power BI Desktop or the Power BI service.** See [Project status](docs/project-status.md).
 
 ---
@@ -43,6 +43,7 @@ Status legend: ✅ implemented and covered by automated tests · 🔲 planned.
 | Area | Feature | Status |
 |---|---|---|
 | Data | X-axis category, multiple measures in *Column values*, multiple measures in *Line values*, extra *Tooltips* measures | ✅ |
+| Data | **Legend (dynamic series)**: one measure (e.g. a SWITCH over a selector table) + a Legend field → one Column or Line series per legend item, each with its own scale and settings; works next to regular measures — [guide](docs/dynamic-legend.md) | ✅ (Desktop validation pending) |
 | Data | Null / blank / missing values (no bar, line gap or optional connect) | ✅ |
 | Data | Negative and zero values | ✅ |
 | Scales | Independent scale per series | ✅ |
@@ -59,7 +60,7 @@ Status legend: ✅ implemented and covered by automated tests · 🔲 planned.
 | Interaction | Shared per-category tooltip with real (unscaled) values and out-of-range notes | ✅ |
 | Interaction | Category selection, Ctrl/Shift multi-select, cross-filtering, context menu, bookmarks sync | ✅ |
 | Interaction | Cross-highlighting from other visuals | ✅ |
-| Interaction | Legend click to hide/show a series (session-level) | ✅ |
+| Interaction | Multi-select checkbox legend: click toggles one series (no Ctrl), **All** / **None** buttons; local visibility only, never filters other visuals | ✅ |
 | Interaction | Keyboard navigation (arrows, Enter, Esc), legend items focusable | ✅ |
 | Platform | Report theme colours, high-contrast mode, interactions disabled on dashboard tiles | ✅ |
 | Platform | Localization of visual text | 🔲 |
@@ -131,8 +132,8 @@ See [docs/development-guide.md](docs/development-guide.md) for project layout, c
 npm test
 ```
 
-137 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
-layout, axis visibility/formatting, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
+168 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
+layout, axis visibility/formatting, dynamic legend series, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
 host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes). Latest results: [docs/test-report.md](docs/test-report.md).
 
 `examples/sample-data.csv` contains synthetic data for manual testing in Power BI Desktop.
@@ -141,7 +142,8 @@ host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes)
 
 Summary — full list in [docs/known-limitations.md](docs/known-limitations.md):
 
-* No legend/series-grouping field (one series per measure).
+* One Legend field shared by Column values and Line values (SDK limit: one grouping per data view); see
+  [dynamic-legend.md](docs/dynamic-legend.md#limitations).
 * Legend-click visibility is per session; use the *Show* setting to hide a series permanently.
 * Categorical X-axis only (no continuous time axis), up to 5,000 categories.
 * Zero lines of different series are not aligned automatically.
@@ -164,6 +166,7 @@ Tracked as GitHub milestones and issues:
 | 3 | Independent range engine | implemented, automated tests pass, Desktop validation pending |
 | 4 | Formatting and configuration UI (incl. standard axis controls) | implemented, automated tests pass, Desktop validation pending |
 | 5 | Interactions and tooltips | implemented, automated tests pass, Desktop validation pending |
+| 4b | Dynamic multi-select Legend (#11) | implemented on `feature/dynamic-multiselect-legend`, automated tests pass, Desktop validation pending |
 | 6 | Testing and validation | automated suite in place; Desktop validation not started |
 | 7 | Packaging and release | packaging works; no release yet |
 

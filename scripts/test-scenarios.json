@@ -94,5 +94,41 @@
   [
     "Gridlines independent of visible axes",
     "unit/axisLayout › gridlines follow an internal scale; integration/axisControls › gridlines"
+  ],
+  [
+    "Dynamic Line series (one measure + Legend, 2 and 5 items)",
+    "unit/dynamicSeries › one dynamic Line measure with two legend items; five legend items … own scale"
+  ],
+  [
+    "Dynamic Column series",
+    "unit/dynamicSeries › one dynamic Column measure …; integration/dynamicLegend › one series per legend item"
+  ],
+  [
+    "Dynamic Line and Column together",
+    "unit/dynamicSeries › dynamic Column and dynamic Line together …; integration/dynamicLegend › two dynamic Column series and two dynamic Line series"
+  ],
+  [
+    "Traditional measures combined with dynamic series",
+    "unit/dynamicSeries › a traditional measure next to a dynamic one is drawn once; traditional measures without a Legend are unchanged"
+  ],
+  [
+    "Independent ranges for dynamic series",
+    "unit/dynamicSeries › the example table …; integration/dynamicLegend › colour and manual range set on one item apply to that item only"
+  ],
+  [
+    "Adding, removing and re-ordering legend items (stable identity)",
+    "unit/dynamicSeries › stable identity of legend items; integration/dynamicLegend › hidden state follows the item, not its position"
+  ],
+  [
+    "Multi-select legend (toggle, All / None, keyboard, no cross-filter)",
+    "integration/dynamicLegend › multi-select legend"
+  ],
+  [
+    "Null, blank and negative values in dynamic series",
+    "unit/dynamicSeries › values of dynamic series; integration/dynamicLegend › negative and blank values"
+  ],
+  [
+    "Axes hidden with dynamic series",
+    "integration/dynamicLegend › hiding every axis keeps each dynamic series' relative geometry"
   ]
 ]

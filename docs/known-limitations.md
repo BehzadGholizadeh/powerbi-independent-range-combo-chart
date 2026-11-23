@@ -2,7 +2,7 @@
 
 | # | Limitation | Why | Closest practical alternative |
 |---|---|---|---|
-| 1 | **No Legend / series-grouping field** (e.g. one series per Region from a single measure). | Combining a dynamic series grouping with multiple measures in two wells creates a measures × groups matrix; per-series formatting can then not be keyed reliably to a stable measure. | Create one measure per group, e.g. `Sales North = CALCULATE([Sales], Region[Name] = "North")`, and add them to the wells. |
+| 1 | **One Legend field** for Column values and Line values together (no separate column and line legends); further Legend edge cases are listed in [dynamic-legend.md](dynamic-legend.md#limitations). | The capabilities schema allows one `group.by` role per categorical data view. | One SWITCH measure per well returning BLANK() for the other well's indicators. |
 | 2 | Same measure in **both** Column and Line wells shares one set of series settings. | Power BI stores per-measure formatting by the measure's query name, which is identical for both. | Create a second measure (`Sales (line) = [Sales]`). |
 | 3 | **Legend click visibility is not saved** with the report. | `persistProperties` is not available to report consumers in reading view; using it in edit mode only would behave inconsistently. | Use **Series → Show** for a permanent hide. |
 | 4 | Category axis is **categorical**, not continuous (dates are evenly spaced, no time-scale gaps). | Matches the standard combo chart's categorical mode; a continuous time axis would require a different mapping and binning. | Use a date-hierarchy level (Month, Week) as the category. |
