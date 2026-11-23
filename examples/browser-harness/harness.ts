@@ -4,13 +4,14 @@
  */
 import powerbi from "powerbi-visuals-api";
 import { Visual } from "../../src/visual";
-import { buildDataView, MONTHS, MeasureSpec, sampleMeasures, seriesObjects } from "../../tests/fixtures/dataBuilders";
+import { buildDataView, buildGroupedDataView, MONTHS, MeasureSpec, pick, sampleMeasures, seriesObjects } from "../../tests/fixtures/dataBuilders";
 
 const PALETTE = ["#118DFF", "#12239E", "#E66C37", "#6B007B", "#E044A7", "#744EC2", "#D9B300", "#D64550"];
 
 class Id {
     constructor(public key: string) {}
     equals(o: Id) { return o && o.key === this.key; }
+    getSelector() { return this.key.startsWith("series:") ? { data: [{ key: this.key }] } : {}; }
 }
 
 function host(log: HTMLElement): powerbi.extensibility.visual.IVisualHost {
@@ -24,7 +25,11 @@ function host(log: HTMLElement): powerbi.extensibility.visual.IVisualHost {
         hostCapabilities: { allowInteractions: true },
         createSelectionIdBuilder: () => {
             let key = "all";
-            const b = { withCategory: (_c: unknown, i: number) => { key = `cat:${i}`; return b; }, createSelectionId: () => new Id(key) };
+            const b = {
+                withCategory: (_c: unknown, i: number) => { key = `cat:${i}`; return b; },
+                withSeries: (_v: unknown, g: { name?: unknown }) => { key = `series:${String(g?.name)}`; return b; },
+                createSelectionId: () => new Id(key),
+            };
             return b;
         },
         createSelectionManager: () => ({
@@ -61,7 +66,7 @@ function host(log: HTMLElement): powerbi.extensibility.visual.IVisualHost {
     } as unknown as powerbi.extensibility.visual.IVisualHost;
 }
 
-function mount(title: string, measures: MeasureSpec[], cats: powerbi.PrimitiveValue[], w: number, h: number, objects?: powerbi.DataViewObjects) {
+function mount(title: string, measures: MeasureSpec[] | powerbi.DataView, cats: powerbi.PrimitiveValue[], w: number, h: number, objects?: powerbi.DataViewObjects) {
     const wrap = document.createElement("section");
     const t = document.createElement("h3");
     t.textContent = title;
@@ -71,7 +76,7 @@ function mount(title: string, measures: MeasureSpec[], cats: powerbi.PrimitiveVa
     wrap.append(t, el, log);
     document.getElementById("root")!.appendChild(wrap);
     const v = new Visual({ element: el, host: host(log) } as unknown as powerbi.extensibility.visual.VisualConstructorOptions);
-    v.update({ viewport: { width: w, height: h }, dataViews: [buildDataView(cats, measures, objects)], type: 2 } as unknown as powerbi.extensibility.visual.VisualUpdateOptions);
+    v.update({ viewport: { width: w, height: h }, dataViews: [Array.isArray(measures) ? buildDataView(cats, measures, objects) : measures], type: 2 } as unknown as powerbi.extensibility.visual.VisualUpdateOptions);
 }
 
 // 1. The five metrics from the spec, all auto
@@ -109,3 +114,12 @@ mount("6 · Axis formatting: neutral colours, no column ticks, X title, vertical
     categoryAxis: { showTitle: true, rotation: "90", showTicks: true },
     gridlines: { style: "dashed", thickness: 1 },
 });
+
+// 7. Dynamic Legend: one "Dynamic Column" and one "Dynamic Line" measure, Legend = Indicator (synthetic values).
+//    Columns: Sales, Quantity. Lines: Profit, Margin (Margin has a manual 0–100 range). Click legend items to hide.
+mount("7 · Dynamic Legend: one column measure + one line measure split by Indicator (click legend checkboxes, All / None)",
+    buildGroupedDataView(MONTHS, ["Sales", "Quantity", "Profit", "Margin"], [
+        { name: "Dynamic Column", role: "columnValues", format: "#,0", byMember: pick(["Sales", "Quantity"]) },
+        { name: "Dynamic Line", role: "lineValues", format: "#,0.0", byMember: pick(["Profit", "Margin"]) },
+    ], { memberObjects: { Margin: seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 100, axisTitle: "Margin %" }) } }),
+    MONTHS, 1100, 460);

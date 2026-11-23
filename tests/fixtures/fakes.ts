@@ -8,7 +8,7 @@ export class FakeSelectionId {
     equals(other: FakeSelectionId): boolean { return !!other && other.key === this.key; }
     includes(other: FakeSelectionId): boolean { return this.equals(other); }
     getKey(): string { return this.key; }
-    getSelector(): powerbi.data.Selector { return {}; }
+    getSelector(): powerbi.data.Selector { return this.key.startsWith("series:") ? ({ data: [{ key: this.key }] } as unknown as powerbi.data.Selector) : {}; }
     getSelectorsByColumn(): powerbi.data.Selector { return {}; }
     hasIdentity(): boolean { return true; }
 }
@@ -45,7 +45,7 @@ export function createFakeHost(opts: { highContrast?: boolean; allowInteractions
             const b = {
                 withCategory: (_c: unknown, i: number) => { key = `cat:${i}`; return b; },
                 withMeasure: () => b,
-                withSeries: () => b,
+                withSeries: (_v: unknown, g: { name?: unknown }) => { key = `series:${String(g?.name)}`; return b; },
                 withTable: () => b,
                 withMatrixNode: () => b,
                 createSelectionId: () => new FakeSelectionId(key),
