@@ -11,6 +11,7 @@
  *     - A (measure, member) pair with no values at all (e.g. SWITCH returning BLANK()) is skipped.
  */
 import powerbi from "powerbi-visuals-api";
+import { valueFormatter } from "powerbi-visuals-utils-formattingutils";
 import { ChartModel, SeriesKind, SeriesModel, TooltipExtra } from "./types";
 import { parseGlobalSettings, parseSeriesSettings } from "../settings";
 
@@ -56,6 +57,7 @@ interface SeriesCandidate {
     member: LegendMember | null;
     values: (number | null)[];
     highlights: (number | null)[] | null;
+    pointFormats?: (string | undefined)[] | null;
 }
 
 const sameArray = (a: (number | null)[] | null, b: (number | null)[] | null) =>
@@ -67,20 +69,49 @@ const hasAny = (c: SeriesCandidate) =>
 const memberId = (raw: powerbi.PrimitiveValue | undefined): string =>
     raw === null || raw === undefined ? "∅" : raw instanceof Date ? `d:${raw.getTime()}` : String(raw);
 
+function readPointFormat(col: powerbi.DataViewValueColumn | undefined, r: number): string | undefined {
+    const raw = (col?.objects?.[r]?.general as { formatString?: unknown } | undefined)?.formatString;
+    return typeof raw === "string" && raw.length > 0 ? raw : undefined;
+}
+
+function resolveCandidateFormats(
+    pointFormats: (string | undefined)[] | null | undefined,
+    colFormat: string | undefined,
+): { formatString: string | undefined; pointFormatStrings: (string | undefined)[] | null } {
+    if (!pointFormats) return { formatString: colFormat, pointFormatStrings: null };
+    const distinct = new Set<string>();
+    let first: string | undefined;
+    for (const f of pointFormats) {
+        if (f) {
+            if (!first) first = f;
+            distinct.add(f);
+        }
+    }
+    if (distinct.size === 0) return { formatString: colFormat, pointFormatStrings: null };
+    if (distinct.size === 1) return { formatString: first, pointFormatStrings: null };
+    return { formatString: first ?? colFormat, pointFormatStrings: pointFormats };
+}
+
 function collapseCandidates(candidates: SeriesCandidate[], xCount: number): SeriesCandidate {
     const values = new Array<number | null>(xCount).fill(null);
     let hasHl = false;
     const highlights = new Array<number | null>(xCount).fill(null);
+    let hasFmt = false;
+    const pointFormats = new Array<string | undefined>(xCount);
     for (let i = 0; i < xCount; i++) {
         for (const c of candidates) {
             if (values[i] === null && c.values[i] !== null) values[i] = c.values[i];
+            if (!pointFormats[i] && c.pointFormats?.[i]) {
+                hasFmt = true;
+                pointFormats[i] = c.pointFormats[i];
+            }
             if (c.highlights) {
                 hasHl = true;
                 if (highlights[i] === null && c.highlights[i] !== null) highlights[i] = c.highlights[i];
             }
         }
     }
-    return { member: null, values, highlights: hasHl ? highlights : null };
+    return { member: null, values, highlights: hasHl ? highlights : null, pointFormats: hasFmt ? pointFormats : null };
 }
 
 export function transform(dataView: powerbi.DataView | undefined, deps: TransformDeps): ChartModel {
@@ -218,18 +249,20 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
     }
 
     // ---- Helpers to read values for a measure along X-axis categories
-    const readForGroupAtX = (col: powerbi.DataViewValueColumn | undefined, xIdx: number): { val: number | null; hl: number | null; hasHl: boolean } => {
-        if (!col) return { val: null, hl: null, hasHl: false };
+    const readForGroupAtX = (col: powerbi.DataViewValueColumn | undefined, xIdx: number): { val: number | null; hl: number | null; hasHl: boolean; fmt: string | undefined } => {
+        if (!col) return { val: null, hl: null, hasHl: false, fmt: undefined };
         const rows = rowsByX[xIdx];
         let val: number | null = null;
         let hl: number | null = null;
+        let fmt: string | undefined;
         const hasHl = !!col.highlights;
         for (const r of rows) {
             if (val === null) val = toNumberOrNull(col.values[r]);
+            if (fmt === undefined) fmt = readPointFormat(col, r);
             if (hasHl && hl === null) hl = toNumberOrNull(col.highlights![r]);
-            if (val !== null && (!hasHl || hl !== null)) break;
+            if (val !== null && fmt !== undefined && (!hasHl || hl !== null)) break;
         }
-        return { val, hl, hasHl };
+        return { val, hl, hasHl, fmt };
     };
 
     const readGroupCandidate = (qn: string, g: GroupEntry): SeriesCandidate => {
@@ -237,12 +270,18 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
         const values = new Array<number | null>(xCount);
         const hasHl = !!col?.highlights;
         const highlights = hasHl ? new Array<number | null>(xCount) : null;
+        let hasFmt = false;
+        const pointFormats = new Array<string | undefined>(xCount);
         for (let x = 0; x < xCount; x++) {
             const res = readForGroupAtX(col, x);
             values[x] = res.val;
             if (highlights) highlights[x] = res.hl;
+            if (res.fmt) {
+                hasFmt = true;
+                pointFormats[x] = res.fmt;
+            }
         }
-        return { member: g.member, values, highlights };
+        return { member: g.member, values, highlights, pointFormats: hasFmt ? pointFormats : null };
     };
 
     const readColCatCandidate = (qn: string, cm: ColCatMember): SeriesCandidate => {
@@ -252,23 +291,38 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
         const values = new Array<number | null>(xCount).fill(null);
         const hasHl = cols.some(c => !!c.highlights);
         const highlights = hasHl ? new Array<number | null>(xCount).fill(null) : null;
+        let hasFmt = false;
+        const pointFormats = new Array<string | undefined>(xCount);
         for (let x = 0; x < xCount; x++) {
             const r = cm.rowByX.get(x);
             if (r === undefined) continue;
             for (const c of cols) {
                 if (values[x] === null) values[x] = toNumberOrNull(c.values[r]);
+                if (!pointFormats[x]) {
+                    const pf = readPointFormat(c, r);
+                    if (pf) {
+                        hasFmt = true;
+                        pointFormats[x] = pf;
+                    }
+                }
                 if (highlights && c.highlights && highlights[x] === null) highlights[x] = toNumberOrNull(c.highlights[r]);
-                if (values[x] !== null && (!highlights || highlights[x] !== null)) break;
+                if (values[x] !== null && pointFormats[x] && (!highlights || highlights[x] !== null)) break;
             }
         }
-        return { member: cm.member, values, highlights };
+        return { member: cm.member, values, highlights, pointFormats: hasFmt ? pointFormats : null };
     };
 
     const readUngroupedCandidate = (qn: string): SeriesCandidate => {
         const col = ungroupedByQuery.get(qn);
         const values = Array.from({ length: xCount }, (_, x) => toNumberOrNull(col?.values[x]));
         const highlights = col?.highlights ? Array.from({ length: xCount }, (_, x) => toNumberOrNull(col.highlights![x])) : null;
-        return { member: null, values, highlights };
+        let hasFmt = false;
+        const pointFormats = col?.objects ? Array.from({ length: xCount }, (_, x) => {
+            const pf = readPointFormat(col, x);
+            if (pf) hasFmt = true;
+            return pf;
+        }) : null;
+        return { member: null, values, highlights, pointFormats: hasFmt ? pointFormats : null };
     };
 
     // ---- Build series
@@ -338,6 +392,8 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
                 const member = split ? cell.member : null;
                 const objects = member ? (member.objects ?? metaObjects(src)) : metaObjects(src);
                 const colorKey = member ? `${kind}|${member.label}` : queryName;
+                const colFmt = valueFormatter.getFormatStringByColumn(src) ?? src.format;
+                const { formatString, pointFormatStrings } = resolveCandidateFormats(cell.pointFormats, colFmt);
                 const s: SeriesModel = {
                     key: member ? `${kind}|${queryName}|m:${member.id}` : `${kind}|${queryName}`,
                     queryName,
@@ -346,7 +402,8 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
                     kindIndex,
                     values: cell.values,
                     highlights: cell.highlights,
-                    formatString: src.format,
+                    formatString,
+                    pointFormatStrings,
                     settings: parseSeriesSettings(objects, kind, deps.defaultColor(colorKey, kind, kindIndex)),
                     legendMember: member ? member.id : null,
                     selector: member && member.selector ? member.selector : { metadata: queryName },

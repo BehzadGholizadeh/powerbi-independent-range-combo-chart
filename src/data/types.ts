@@ -6,6 +6,10 @@ export type OutOfRangeMode = "clip" | "hide";
 export type LineStyle = "solid" | "dashed" | "dotted";
 export type BlankMode = "gap" | "connect";
 export type AxisSide = "left" | "right";
+export type FormatMode = "inherit" | "auto" | "custom";
+export type ColumnLabelPosition = "auto" | "outsideEnd" | "insideEnd" | "insideCenter" | "insideBase";
+export type LineLabelPosition = "auto" | "above" | "below" | "center";
+export type LabelPosition = ColumnLabelPosition | LineLabelPosition;
 
 /** Range configuration for ONE series (pure data, no Power BI types). */
 export interface RangeConfig {
@@ -30,11 +34,18 @@ export interface SeriesSettings {
     showMarkers: boolean;
     markerSize: number;
     blanks: BlankMode;
-    showLabels: boolean;
-    /** 0 = auto, 1 = none, otherwise the unit (1e3, 1e6 …) */
+    showLabels: boolean | null;
+    /** 0 = auto, 1 = none, -1 = custom, otherwise the unit (1e3, 1e6 …) */
     displayUnits: number;
+    /** used when displayUnits === -1 */
+    customDisplayUnit: number;
     /** null = auto */
     decimals: number | null;
+    formatMode: FormatMode;
+    customFormat: string;
+    labelPosition: LabelPosition;
+    labelColor: string;
+    labelFontSize: number;
     range: RangeConfig;
     outOfRange: OutOfRangeMode;
     /** 0 = independent scale. Series with the same non-zero group share the union of their ranges. */
@@ -86,6 +97,36 @@ export interface ValueAxisSettings {
     lineColor: string;
     showTicks: boolean;
     density: LabelDensity;
+    formatMode: FormatMode;
+    customFormat: string;
+    /** -2 = inherit series, 0 = auto, 1 = none, -1 = custom, else unit */
+    displayUnits: number;
+    customDisplayUnit: number;
+    decimals: number | null;
+}
+
+export interface DataLabelSettings<P extends string = LabelPosition> {
+    show: boolean;
+    position: P;
+    fontSize: number;
+    color: string;
+    bold: boolean;
+    showBackground: boolean;
+    backgroundColor: string;
+    formatMode: FormatMode;
+    customFormat: string;
+    displayUnits: number;
+    customDisplayUnit: number;
+    decimals: number | null;
+}
+
+export interface TooltipSettings {
+    show: boolean;
+    formatMode: FormatMode;
+    customFormat: string;
+    displayUnits: number;
+    customDisplayUnit: number;
+    decimals: number | null;
 }
 
 export interface GridlineSettings {
@@ -112,6 +153,9 @@ export interface GlobalSettings {
     lineAxis: ValueAxisSettings;
     gridlines: GridlineSettings;
     dataLabels: { fontSize: number; color: string };
+    columnDataLabels: DataLabelSettings<ColumnLabelPosition>;
+    lineDataLabels: DataLabelSettings<LineLabelPosition>;
+    tooltips: TooltipSettings;
     general: { showWarnings: boolean };
 }
 
@@ -127,6 +171,8 @@ export interface SeriesModel {
     /** null when the data view has no highlights */
     highlights: (number | null)[] | null;
     formatString: string | undefined;
+    /** Per-point dynamic format strings from DataViewValueColumn.objects[i].general.formatString, if any vary. */
+    pointFormatStrings?: (string | undefined)[] | null;
     settings: SeriesSettings;
     /**
      * Legend member this series was generated for (dynamic series), or null for a traditional measure series.

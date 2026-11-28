@@ -360,11 +360,60 @@
                             {
                                 "value": "1000000000000",
                                 "displayName": "Trillions"
+                            },
+                            {
+                                "value": "-1",
+                                "displayName": "Custom"
                             }
                         ]
                     }
                 },
+                "customDisplayUnit": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
                 "decimals": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "labelPosition": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "outsideEnd", "displayName": "Outside end (Column)" },
+                            { "value": "insideEnd", "displayName": "Inside end (Column)" },
+                            { "value": "insideCenter", "displayName": "Inside center (Column)" },
+                            { "value": "insideBase", "displayName": "Inside base (Column)" },
+                            { "value": "above", "displayName": "Above (Line)" },
+                            { "value": "below", "displayName": "Below (Line)" },
+                            { "value": "center", "displayName": "Center (Line)" }
+                        ]
+                    }
+                },
+                "labelColor": {
+                    "type": {
+                        "fill": {
+                            "solid": { "color": true }
+                        }
+                    }
+                },
+                "labelFontSize": {
                     "type": {
                         "numeric": true
                     }
@@ -707,7 +756,33 @@
                             }
                         ]
                     }
-                }
+                },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit series/measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "-2", "displayName": "Inherit series" },
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1", "displayName": "None" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
             }
         },
         "lineAxis": {
@@ -795,7 +870,33 @@
                             }
                         ]
                     }
-                }
+                },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit series/measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "-2", "displayName": "Inherit series" },
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1", "displayName": "None" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
             }
         },
         "gridlines": {
@@ -871,6 +972,127 @@
                         }
                     }
                 }
+            }
+        },
+        "columnDataLabels": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "position": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "outsideEnd", "displayName": "Outside end" },
+                            { "value": "insideEnd", "displayName": "Inside end" },
+                            { "value": "insideCenter", "displayName": "Inside center" },
+                            { "value": "insideBase", "displayName": "Inside base" }
+                        ]
+                    }
+                },
+                "fontSize": { "type": { "formatting": { "fontSize": true } } },
+                "color": { "type": { "fill": { "solid": { "color": true } } } },
+                "bold": { "type": { "bool": true } },
+                "showBackground": { "type": { "bool": true } },
+                "backgroundColor": { "type": { "fill": { "solid": { "color": true } } } },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1", "displayName": "None" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
+            }
+        },
+        "lineDataLabels": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "position": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "above", "displayName": "Above" },
+                            { "value": "below", "displayName": "Below" },
+                            { "value": "center", "displayName": "Center" }
+                        ]
+                    }
+                },
+                "fontSize": { "type": { "formatting": { "fontSize": true } } },
+                "color": { "type": { "fill": { "solid": { "color": true } } } },
+                "bold": { "type": { "bool": true } },
+                "showBackground": { "type": { "bool": true } },
+                "backgroundColor": { "type": { "fill": { "solid": { "color": true } } } },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1", "displayName": "None" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
+            }
+        },
+        "tooltips": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "1", "displayName": "None" },
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
             }
         },
         "general": {

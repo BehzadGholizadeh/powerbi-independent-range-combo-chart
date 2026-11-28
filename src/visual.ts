@@ -11,7 +11,7 @@ import {
     computeLayout, LEGEND_COL_ALL, LEGEND_COL_NONE, LEGEND_LINE_ALL, LEGEND_LINE_NONE, LegendItem, LegendPanelInput,
 } from "./rendering/layout";
 import { Renderer } from "./rendering/renderer";
-import { NumberFormatter, seriesTooltipFormatter, seriesValueFormatter } from "./utils/format";
+import { NumberFormatter, seriesLabelFormatter, seriesTooltipFormatter } from "./utils/format";
 import { buildTooltip } from "./interactions/tooltip";
 import { buildFormattingModel } from "./formatting/formattingModel";
 import { DEFAULT_TEXT_COLOR } from "./settings";
@@ -132,6 +132,8 @@ export class Visual implements IVisual {
         g.categoryAxis.titleColor = fg;
         g.categoryAxis.lineColor = fg;
         g.dataLabels.color = fg;
+        g.columnDataLabels.color = fg;
+        g.lineDataLabels.color = fg;
         g.gridlines.color = fg;
         for (const a of [g.columnAxis, g.lineAxis]) {
             a.useSeriesColor = false;
@@ -176,6 +178,7 @@ export class Visual implements IVisual {
     }
 
     private showTooltip(i: number, e: MouseEvent): void {
+        if (!this.model.settings.tooltips.show) return;
         const rect = this.root.getBoundingClientRect();
         this.host.tooltipService.show({
             coordinates: [e.clientX - rect.left, e.clientY - rect.top],
@@ -203,8 +206,14 @@ export class Visual implements IVisual {
         const hiddenFor = (kind: SeriesKind) => (kind === "column" ? this.columnLegendHidden : this.lineLegendHidden);
         this.visible = shown.filter(s => !hiddenFor(s.kind).has(s.key));
         this.scales = resolveScales(this.visible);
-        this.formatters = new Map(this.visible.map(s => [s.key, seriesValueFormatter(s, this.host.locale)]));
-        this.tooltipFormatters = new Map(this.visible.map(s => [s.key, seriesTooltipFormatter(s, this.host.locale)]));
+        this.formatters = new Map(this.visible.map(s => [
+            s.key,
+            seriesLabelFormatter(s, s.kind === "column" ? model.settings.columnDataLabels : model.settings.lineDataLabels, this.host.locale),
+        ]));
+        this.tooltipFormatters = new Map(this.visible.map(s => [
+            s.key,
+            seriesTooltipFormatter(s, model.settings.tooltips, this.host.locale),
+        ]));
 
         const buildPanel = (kind: SeriesKind, title: string, showPanel: boolean): LegendPanelInput => {
             if (!showPanel) return { kind, title, items: [] };

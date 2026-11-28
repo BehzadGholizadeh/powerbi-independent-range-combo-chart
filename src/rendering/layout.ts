@@ -160,7 +160,7 @@ export function axisSettingsFor(settings: GlobalSettings, kind: SeriesKind): Val
 function measureAxis(spec: AxisSpec, s: SeriesModel, plotHeight: number, a: ValueAxisSettings, locale?: string) {
     const ticks = scaleLinear().domain(spec.domain).ticks(tickCountFor(plotHeight, a.density));
     const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : Math.abs(spec.domain[1] - spec.domain[0]);
-    const format = axisTickFormatter(s, spec.domain, step, locale);
+    const format = axisTickFormatter(s, spec.domain, step, locale, a);
     const fontPx = ptToPx(a.fontSize);
     let maxW = 0;
     if (a.showLabels) for (const t of ticks) maxW = Math.max(maxW, measureText(format(t), fontPx));

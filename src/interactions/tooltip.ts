@@ -23,9 +23,9 @@ export function buildTooltip(ctx: TooltipContext, index: number, formatters?: Ma
     const items: powerbi.extensibility.VisualTooltipDataItem[] = [];
 
     for (const s of visibleSeries) {
-        const f = formatters?.get(s.key) ?? seriesTooltipFormatter(s, ctx.locale);
+        const f = formatters?.get(s.key) ?? seriesTooltipFormatter(s, model.settings.tooltips, ctx.locale);
         const v = s.values[index];
-        let value = f(v);
+        let value = f(v, index);
         const sc = scales.get(s.key);
         if (v !== null && sc) {
             if (v > sc.domain[1]) value += "  ▲ above display range";
@@ -39,7 +39,7 @@ export function buildTooltip(ctx: TooltipContext, index: number, formatters?: Ma
         });
         const h = s.highlights?.[index];
         if (s.highlights && h !== null && h !== undefined) {
-            items.push({ displayName: `${s.name} (highlighted)`, value: f(h), color: s.settings.color, header });
+            items.push({ displayName: `${s.name} (highlighted)`, value: f(h, index), color: s.settings.color, header });
         }
     }
     for (const t of model.tooltipExtras) {

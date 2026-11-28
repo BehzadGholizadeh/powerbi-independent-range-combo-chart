@@ -320,50 +320,144 @@ export class Renderer {
     }
 
     private renderLabels(st: RenderState): void {
-        const fontPx = ptToPx(st.model.settings.dataLabels.fontSize);
+        const plotW = st.layout.plot.w;
         const plotH = st.layout.plot.h;
         const xBand = st.layout.xBand;
-        type L = { key: string; x: number; y: number; text: string };
-        const all: L[] = [];
+        type PlacedBox = { x1: number; y1: number; x2: number; y2: number };
+        type LabelItem = {
+            key: string; kind: SeriesKind; x: number; y: number; text: string;
+            fontPx: number; color: string; bold: boolean; showBg: boolean; bgColor: string; w: number;
+        };
+        const placed: PlacedBox[] = [];
+        const all: LabelItem[] = [];
         const cols = this.columnSeries(st);
         const inner = scaleBand<string>().domain(cols.map(c => c.key)).range([0, xBand.bandwidth()])
             .paddingInner(cols.length > 1 ? 0.08 : 0);
 
+        const overlaps = (b: PlacedBox) =>
+            placed.some(p => !(b.x2 + 2 < p.x1 || b.x1 - 2 > p.x2 || b.y2 + 1 < p.y1 || b.y1 - 1 > p.y2));
+
+        const tryPlace = (item: LabelItem): boolean => {
+            const halfW = item.w / 2;
+            const x = Math.min(Math.max(halfW + 1, item.x), Math.max(halfW + 1, plotW - halfW - 1));
+            const y = Math.min(plotH - 2, Math.max(item.fontPx, item.y));
+            const box: PlacedBox = { x1: x - halfW, y1: y - item.fontPx, x2: x + halfW, y2: y + 2 };
+            if (overlaps(box)) return false;
+            placed.push(box);
+            all.push({ ...item, x, y });
+            return true;
+        };
+
         for (const s of st.visible) {
-            if (!s.settings.showLabels) continue;
+            const dl = s.kind === "column" ? st.model.settings.columnDataLabels : st.model.settings.lineDataLabels;
+            const show = s.settings.showLabels !== null ? s.settings.showLabels : dl.show;
+            if (!show) continue;
+
+            const fontSizePt = s.settings.labelFontSize > 0 ? s.settings.labelFontSize : dl.fontSize;
+            const fontPx = ptToPx(fontSizePt);
+            const baseColor = s.settings.labelColor || dl.color;
+            const pos = s.settings.labelPosition !== "auto" ? s.settings.labelPosition : dl.position;
             const f = st.formatters.get(s.key)!;
             const domain = this.domainOf(st, s.key);
-            const y = seriesScale(domain, plotH);
-            let maxW = 0;
-            for (const v of s.values) if (v !== null) maxW = Math.max(maxW, measureText(f(v), fontPx));
+            const yScale = seriesScale(domain, plotH);
+
             if (s.kind === "column") {
-                const band = xBand.step();
-                const step = inner.bandwidth() >= 4 ? labelStep(maxW, band) : Number.MAX_SAFE_INTEGER;
+                if (inner.bandwidth() < 4) continue;
+                let maxW = 0;
+                for (let i = 0; i < s.values.length; i++) {
+                    if (s.values[i] !== null) maxW = Math.max(maxW, measureText(f(s.values[i], i), fontPx));
+                }
+                const step = labelStep(maxW, xBand.step());
                 for (const b of columnGeometry(s, domain, xBand, inner(s.key) ?? 0, inner.bandwidth(), plotH)) {
                     if (b.index % step !== 0) continue;
-                    const negative = b.value < 0 && y(b.value) > y(0);
-                    const ty = negative ? b.y + b.h + fontPx + 1 : b.y - 3;
-                    all.push({ key: s.key, x: b.x + b.w / 2, y: Math.min(plotH - 2, Math.max(fontPx, ty)), text: f(b.value) });
+                    const text = f(b.value, b.index);
+                    const w = measureText(text, fontPx);
+                    const negative = b.value < 0 && yScale(b.value) > yScale(0);
+                    const fitsInside = b.h >= fontPx + 6 && b.w >= Math.min(w, 16);
+
+                    let ty: number;
+                    let inside = false;
+                    if (pos === "insideEnd" && fitsInside) {
+                        ty = negative ? b.y + b.h - 4 : b.y + fontPx + 2;
+                        inside = true;
+                    } else if (pos === "insideCenter" && fitsInside) {
+                        ty = b.y + b.h / 2 + fontPx * 0.35;
+                        inside = true;
+                    } else if (pos === "insideBase" && fitsInside) {
+                        ty = negative ? b.y + fontPx + 2 : b.y + b.h - 4;
+                        inside = true;
+                    } else if (pos === "auto" && !negative && b.y < fontPx + 4 && fitsInside) {
+                        ty = b.y + fontPx + 2;
+                        inside = true;
+                    } else {
+                        ty = negative ? b.y + b.h + fontPx + 1 : b.y - 4;
+                    }
+
+                    const color = inside && !s.settings.labelColor ? "#FFFFFF" : baseColor;
+                    tryPlace({
+                        key: s.key, kind: s.kind, x: b.x + b.w / 2, y: ty, text, fontPx,
+                        color, bold: dl.bold, showBg: inside ? false : dl.showBackground, bgColor: dl.backgroundColor, w,
+                    });
                 }
             } else {
+                let maxW = 0;
+                for (let i = 0; i < s.values.length; i++) {
+                    if (s.values[i] !== null) maxW = Math.max(maxW, measureText(f(s.values[i], i), fontPx));
+                }
                 const step = labelStep(maxW, xBand.step());
                 const geo = lineGeometry(s, domain, xBand, plotH);
+                const r = s.settings.markerSize / 2;
                 for (const p of geo.points) {
                     if (p.index % step !== 0 || p.position !== "inside") continue;
-                    const ty = p.y - s.settings.markerSize / 2 - 4;
-                    all.push({ key: s.key, x: p.x, y: Math.min(plotH - 2, Math.max(fontPx, ty)), text: f(p.value) });
+                    const text = f(p.value, p.index);
+                    const w = measureText(text, fontPx);
+                    const yAbove = p.y - r - 5;
+                    const yBelow = p.y + r + fontPx + 2;
+                    const yCenter = p.y + fontPx * 0.35;
+
+                    const itemBase = {
+                        key: s.key, kind: s.kind, x: p.x, text, fontPx,
+                        color: baseColor, bold: dl.bold, showBg: dl.showBackground, bgColor: dl.backgroundColor, w,
+                    };
+                    if (pos === "below") tryPlace({ ...itemBase, y: yBelow });
+                    else if (pos === "center") tryPlace({ ...itemBase, y: yCenter });
+                    else if (pos === "above") tryPlace({ ...itemBase, y: yAbove });
+                    else {
+                        // auto: prefer above unless near top edge or colliding, then try below
+                        const preferBelow = yAbove < fontPx;
+                        if (!tryPlace({ ...itemBase, y: preferBelow ? yBelow : yAbove })) {
+                            tryPlace({ ...itemBase, y: preferBelow ? yAbove : yBelow });
+                        }
+                    }
                 }
             }
         }
-        this.labels.selectAll<SVGTextElement, L>("text")
+
+        const bgItems = all.filter(d => d.showBg);
+        this.labels.selectAll<SVGRectElement, LabelItem>("rect.msc-label-bg")
+            .data(bgItems)
+            .join("rect").classed("msc-label-bg", true)
+            .attr("x", d => d.x - d.w / 2 - 2)
+            .attr("y", d => d.y - d.fontPx + 1)
+            .attr("width", d => d.w + 4)
+            .attr("height", d => d.fontPx + 3)
+            .attr("rx", 2)
+            .attr("fill", d => d.bgColor)
+            .attr("opacity", 0.85);
+
+        this.labels.selectAll<SVGTextElement, LabelItem>("text.msc-label")
             .data(all)
             .join("text").classed("msc-label", true)
             .attr("data-key", d => d.key)
             .attr("x", d => d.x).attr("y", d => d.y)
             .attr("text-anchor", "middle")
-            .attr("font-size", fontPx)
-            .attr("fill", st.model.settings.dataLabels.color)
-            .attr("paint-order", "stroke").attr("stroke", "#fff").attr("stroke-width", 2.5).attr("stroke-linejoin", "round")
+            .attr("font-size", d => d.fontPx)
+            .attr("font-weight", d => (d.bold ? 700 : 400))
+            .attr("fill", d => d.color)
+            .attr("paint-order", d => (d.showBg ? null : "stroke"))
+            .attr("stroke", d => (d.showBg ? null : "#FFFFFF"))
+            .attr("stroke-width", d => (d.showBg ? null : 2.5))
+            .attr("stroke-linejoin", d => (d.showBg ? null : "round"))
             .text(d => d.text);
     }
 
