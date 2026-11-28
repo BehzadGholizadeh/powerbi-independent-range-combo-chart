@@ -3,7 +3,7 @@
 A Power BI custom visual featuring multi-series line and clustered column charts with independently configurable
 scales and display ranges.
 
-> **Status: v0.2.0 — functional pre-release** (dynamic Legend on branch `feature/dynamic-multiselect-legend`). The visual builds, packages and passes its automated test suite.
+> **Status: v0.2.1 — pre-release development** (two independent dynamic Legends & complete number formatting on branch `feature/dynamic-multiselect-legend`). The visual builds, packages and passes its 190-test automated suite.
 > It has **not yet been validated in Power BI Desktop or the Power BI service.** See [Project status](docs/project-status.md).
 
 ---
@@ -44,7 +44,7 @@ Status legend: ✅ implemented and covered by automated tests · 🔲 planned.
 |---|---|---|
 | Data | X-axis category, multiple measures in *Column values*, multiple measures in *Line values*, independent *Column legend* & *Line legend* roles, extra *Tooltips* measures | ✅ |
 | Formatting | Separate *Column data labels* & *Line data labels* (positions, bold, background, collision detection), *Dynamic Format Strings*, Display Units, Decimal Precision, *Tooltips* card, Axis number formatting | ✅ |
-| Data | **Legend (dynamic series)**: one measure (e.g. a SWITCH over a selector table) + a Legend field → one Column or Line series per legend item, each with its own scale and settings; works next to regular measures — [guide](docs/dynamic-legend.md) | ✅ (Desktop validation pending) |
+| Data | **Two independent Legends (`Column legend` & `Line legend`)**: separate `SWITCH` measures + independent selector tables → independent Column and Line series with two separate multi-select Legend panels — [guide](docs/dynamic-legend.md) | ✅ (Desktop validation pending) |
 | Data | Null / blank / missing values (no bar, line gap or optional connect) | ✅ |
 | Data | Negative and zero values | ✅ |
 | Scales | Independent scale per series | ✅ |
@@ -76,7 +76,7 @@ Format pane cards:
 | **Series** | per series: show, colour, transparency, line width/style, markers, blank handling, data labels, display units, decimals |
 | **Series ranges & axes** | per series: range mode, minimum, maximum, include zero, padding, nice rounding, out-of-range behaviour, scale group, show value axis, axis position |
 | **X-axis**, **Column axis (Y)**, **Line axis (secondary Y)**, **Gridlines** | standard-style axis visibility and formatting |
-| **Legend**, **Data label text**, **Range warnings** | global settings |
+| **Legend**, **Column data labels**, **Line data labels**, **Tooltips**, **Range warnings** | two independent legend controls, separate data label cards, tooltip & warning settings |
 
 Details: [User guide](docs/user-guide.md).
 
@@ -133,8 +133,8 @@ See [docs/development-guide.md](docs/development-guide.md) for project layout, c
 npm test
 ```
 
-168 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
-layout, axis visibility/formatting, dynamic legend series, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
+190 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
+layout, axis visibility/formatting, two independent dynamic legends, number formatting/data labels/dynamic format strings, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
 host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes). Latest results: [docs/test-report.md](docs/test-report.md).
 
 `examples/sample-data.csv` contains synthetic data for manual testing in Power BI Desktop.
@@ -143,8 +143,7 @@ host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes)
 
 Summary — full list in [docs/known-limitations.md](docs/known-limitations.md):
 
-* One Legend field shared by Column values and Line values (SDK limit: one grouping per data view); see
-  [dynamic-legend.md](docs/dynamic-legend.md#limitations).
+* When both **Column legend** and **Line legend** are active simultaneously, `Column legend × Category` is capped at 5,000 rows and `Line legend` at 60 items; see [dynamic-legend.md](docs/dynamic-legend.md#known-limitations).
 * Legend-click visibility is per session; use the *Show* setting to hide a series permanently.
 * Categorical X-axis only (no continuous time axis), up to 5,000 categories.
 * Zero lines of different series are not aligned automatically.
@@ -152,8 +151,9 @@ Summary — full list in [docs/known-limitations.md](docs/known-limitations.md):
 
 ## Screenshots
 
-Screenshots from Power BI Desktop will be added after Desktop validation (Phase 6). All screenshots will use
-synthetic data.
+Browser-harness preview using synthetic data (showing two independent Legend panels, independent Y-axes, Column & Line Data Labels, Dynamic Format Strings, and a formatted hover tooltip). Power BI Desktop screenshots will be added after Phase 6 Desktop validation.
+
+![Independent Range Combo Chart preview](docs/images/combo-chart-preview.png)
 
 ## Roadmap
 
