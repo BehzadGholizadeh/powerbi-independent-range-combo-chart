@@ -4,7 +4,7 @@
  */
 import powerbi from "powerbi-visuals-api";
 import { Visual } from "../../src/visual";
-import { buildDataView, buildGroupedDataView, MONTHS, MeasureSpec, pick, sampleMeasures, seriesObjects } from "../../tests/fixtures/dataBuilders";
+import { buildDataView, buildDualLegendDataView, MONTHS, MeasureSpec, pick, sampleMeasures, seriesObjects } from "../../tests/fixtures/dataBuilders";
 
 const PALETTE = ["#118DFF", "#12239E", "#E66C37", "#6B007B", "#E044A7", "#744EC2", "#D9B300", "#D64550"];
 
@@ -115,11 +115,16 @@ mount("6 · Axis formatting: neutral colours, no column ticks, X title, vertical
     gridlines: { style: "dashed", thickness: 1 },
 });
 
-// 7. Dynamic Legend: one "Dynamic Column" and one "Dynamic Line" measure, Legend = Indicator (synthetic values).
-//    Columns: Sales, Quantity. Lines: Profit, Margin (Margin has a manual 0–100 range). Click legend items to hide.
-mount("7 · Dynamic Legend: one column measure + one line measure split by Indicator (click legend checkboxes, All / None)",
-    buildGroupedDataView(MONTHS, ["Sales", "Quantity", "Profit", "Margin"], [
-        { name: "Dynamic Column", role: "columnValues", format: "#,0", byMember: pick(["Sales", "Quantity"]) },
-        { name: "Dynamic Line", role: "lineValues", format: "#,0.0", byMember: pick(["Profit", "Margin"]) },
-    ], { memberObjects: { Margin: seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 100, axisTitle: "Margin %" }) } }),
-    MONTHS, 1100, 460);
+// 7. Two Independent Dynamic Legends:
+//    Column Legend = Sales, Quantity, Orders; Line Legend = Profit, Margin, Average Basket.
+const orders7 = MONTHS.map((_, i) => 120 + i * 25);
+mount("7 · Two Independent Legends: Column Legend (Sales, Quantity, Orders) + Line Legend (Profit, Margin, Average Basket)",
+    buildDualLegendDataView(MONTHS, ["Sales", "Quantity", "Orders"], ["Profit", "Margin", "Average Basket"], [
+        { name: "Dynamic Column", role: "columnValues", format: "#,0", byMember: { ...pick(["Sales", "Quantity"]), Orders: orders7 } },
+        { name: "Dynamic Line", role: "lineValues", format: "#,0.0", byMember: pick(["Profit", "Margin", "Average Basket"]) },
+    ], {
+        columnLegendName: "Column Legend",
+        lineLegendName: "Line Legend",
+        lineMemberObjects: { Margin: seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 100, axisTitle: "Margin %" }) },
+    }),
+    MONTHS, 1100, 480);

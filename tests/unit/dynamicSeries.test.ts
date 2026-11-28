@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import powerbi from "powerbi-visuals-api";
 import { transform, TransformDeps } from "../../src/data/dataTransform";
 import { resolveScales } from "../../src/scales/scaleResolver";
-import { buildDataView, buildGroupedDataView, FakeSelectionId, INDICATORS, MONTHS, pick, sampleMeasures, seriesObjects } from "../fixtures/fakes";
+import {
+    buildDataView, buildDualLegendDataView, buildGroupedDataView, FakeSelectionId, INDICATORS, MONTHS, pick,
+    sampleMeasures, seriesObjects,
+} from "../fixtures/fakes";
 
 const deps: TransformDeps = {
-    createCategoryId: (_c, i) => new FakeSelectionId(`cat:${i}`) as never,
+    createCategoryId: (c, i) => new FakeSelectionId(`${c?.source.roles?.["columnLegend"] ? "col" : "cat"}:${i}`) as never,
     defaultColor: key => `color-of-${key}`,
     formatCategory: v => (v === null || v === undefined ? "(Blank)" : String(v)),
     createSeriesId: (_v, g) => new FakeSelectionId(`series:${String(g.name)}`) as never,
@@ -14,15 +17,16 @@ const deps: TransformDeps = {
 const DYN = "Measures.DynamicMetric";
 const keyOf = (kind: "column" | "line", member: string, q = DYN) => `${kind}|${q}|m:${member}`;
 const lineDyn = (members: string[], extra: Partial<Parameters<typeof buildGroupedDataView>[3]> = {}) =>
-    transform(buildGroupedDataView(MONTHS, members, [{ name: "Dynamic Metric", role: "lineValues", byMember: pick(members) }], extra), deps);
+    transform(buildGroupedDataView(MONTHS, members, [{ name: "Dynamic Metric", role: "lineValues", byMember: pick(members) }], { legendRole: "lineLegend", ...extra }), deps);
 
-describe("dynamic series from one measure + Legend field", () => {
-    it("one dynamic Line measure with two legend items gives two Line series named after the items", () => {
+describe("dynamic series from independent Column Legend and Line Legend", () => {
+    it("one dynamic Line measure with Line Legend gives two Line series named after the items", () => {
         const m = lineDyn(["Sales", "Quantity"]);
         expect(m.series.map(s => [s.kind, s.name])).toEqual([["line", "Sales"], ["line", "Quantity"]]);
         expect(m.series[0].values).toEqual(INDICATORS.Sales);
         expect(m.series[1].values).toEqual(INDICATORS.Quantity);
-        expect(m.legendName).toBe("Indicator");
+        expect(m.lineLegendName).toBe("Indicator");
+        expect(m.columnLegendName).toBeNull();
     });
 
     it("five legend items give five Line series, each with its own scale", () => {
@@ -37,21 +41,49 @@ describe("dynamic series from one measure + Legend field", () => {
         expect(domains[0][1]).toBeGreaterThan(4.9e8);    // Sales
     });
 
-    it("one dynamic Column measure with several legend items gives Column series", () => {
+    it("one dynamic Column measure with Column Legend gives Column series only", () => {
         const m = transform(buildGroupedDataView(MONTHS, ["Sales", "Quantity", "Profit"], [
             { name: "Dynamic Metric", role: "columnValues", byMember: pick(["Sales", "Quantity", "Profit"]) },
-        ]), deps);
+        ], { legendRole: "columnLegend" }), deps);
+        expect(m.columnLegendName).toBe("Indicator");
+        expect(m.lineLegendName).toBeNull();
         expect(m.series.map(s => s.kind)).toEqual(["column", "column", "column"]);
         expect(m.series.map(s => s.key)).toEqual(["Sales", "Quantity", "Profit"].map(n => keyOf("column", n)));
     });
 
-    it("dynamic Column and dynamic Line together: members a measure leaves blank are skipped", () => {
-        const members = ["Sales", "Quantity", "Profit", "Margin"];
-        const m = transform(buildGroupedDataView(MONTHS, members, [
-            { name: "Dynamic Column", role: "columnValues", byMember: pick(["Sales", "Quantity"]) },
-            { name: "Dynamic Line", role: "lineValues", byMember: pick(["Profit", "Margin"]) },
+    it("two independent legends (3 Column + 3 Line) generate 6 series with no Cartesian duplication", () => {
+        const cols = ["Sales", "Quantity", "Orders"];
+        const lines = ["Profit", "Margin", "Average Basket"];
+        const orders = MONTHS.map((_, i) => (i + 1) * 100);
+        const m = transform(buildDualLegendDataView(MONTHS, cols, lines, [
+            { name: "Dynamic Column", role: "columnValues", byMember: { ...pick(["Sales", "Quantity"]), Orders: orders } },
+            { name: "Dynamic Line", role: "lineValues", byMember: pick(lines) },
         ]), deps);
-        expect(m.series.map(s => `${s.kind}:${s.name}`)).toEqual(["column:Sales", "column:Quantity", "line:Profit", "line:Margin"]);
+        expect(m.columnLegendName).toBe("Column Indicator");
+        expect(m.lineLegendName).toBe("Line Indicator");
+        expect(m.category.labels).toEqual(MONTHS);
+        expect(m.series.map(s => `${s.kind}:${s.name}`)).toEqual([
+            "column:Sales", "column:Quantity", "column:Orders",
+            "line:Profit", "line:Margin", "line:Average Basket",
+        ]);
+        expect(m.series.find(s => s.name === "Orders")!.values).toEqual(orders);
+        expect(m.series.find(s => s.name === "Margin")!.values).toEqual(INDICATORS.Margin);
+    });
+
+    it("Column Legend assigned + Line Legend empty: Line measure is NOT split by Column Legend", () => {
+        const m = transform(buildGroupedDataView(MONTHS, ["Sales", "Quantity"], [
+            { name: "Dynamic Column", role: "columnValues", byMember: pick(["Sales", "Quantity"]) },
+            { name: "Fixed Line", role: "lineValues", byMember: { Sales: INDICATORS.Margin, Quantity: INDICATORS.Margin } },
+        ], { legendRole: "columnLegend" }), deps);
+        expect(m.series.map(s => `${s.kind}:${s.name}`)).toEqual(["column:Sales", "column:Quantity", "line:Fixed Line"]);
+    });
+
+    it("Line Legend assigned + Column Legend empty: Column measure is NOT split by Line Legend", () => {
+        const m = transform(buildGroupedDataView(MONTHS, ["Profit", "Margin"], [
+            { name: "Fixed Column", role: "columnValues", byMember: { Profit: INDICATORS.Sales, Margin: INDICATORS.Sales } },
+            { name: "Dynamic Line", role: "lineValues", byMember: pick(["Profit", "Margin"]) },
+        ], { legendRole: "lineLegend" }), deps);
+        expect(m.series.map(s => `${s.kind}:${s.name}`)).toEqual(["column:Fixed Column", "line:Profit", "line:Margin"]);
     });
 
     it("a traditional measure next to a dynamic one is drawn once (it does not vary by legend item)", () => {
@@ -60,7 +92,7 @@ describe("dynamic series from one measure + Legend field", () => {
             { name: "Dynamic Metric", role: "lineValues", byMember: pick(["Profit", "Margin"]) },
             { name: "Sales Amount", role: "columnValues", byMember: { Profit: INDICATORS.Sales, Margin: INDICATORS.Sales } },
             { name: "Growth", role: "lineValues", byMember: { Profit: growth, Margin: growth } },
-        ]), deps);
+        ], { legendRole: "lineLegend" }), deps);
         expect(m.series.map(s => s.name)).toEqual(["Sales Amount", "Profit", "Margin", "Growth"]);
         const sales = m.series.find(s => s.name === "Sales Amount")!;
         expect(sales.key).toBe("column|Measures.SalesAmount");
@@ -68,9 +100,10 @@ describe("dynamic series from one measure + Legend field", () => {
         expect(sales.selector).toEqual({ metadata: "Measures.SalesAmount" });
     });
 
-    it("traditional multiple measures without a Legend field are unchanged", () => {
+    it("traditional multiple measures without any Legend field are unchanged", () => {
         const m = transform(buildDataView(MONTHS, sampleMeasures()), deps);
-        expect(m.legendName).toBeNull();
+        expect(m.columnLegendName).toBeNull();
+        expect(m.lineLegendName).toBeNull();
         expect(m.series.length).toBe(5);
         expect(m.series.every(s => s.legendMember === null && "metadata" in s.selector)).toBe(true);
         expect(m.series[0].key).toBe("column|Sum(Fact.SalesAmount)");
@@ -81,47 +114,67 @@ describe("dynamic series from one measure + Legend field", () => {
         expect(m.series.map(s => [s.name, s.key])).toEqual([["Margin", keyOf("line", "Margin")]]);
     });
 
-    it("two dynamic measures with the same item names are disambiguated by measure name", () => {
+    it("two dynamic measures in the same family with the same item names are disambiguated by measure name", () => {
         const m = transform(buildGroupedDataView(MONTHS, ["Sales"], [
-            { name: "Actual", role: "columnValues", byMember: pick(["Sales"]) },
+            { name: "Actual", role: "lineValues", byMember: pick(["Sales"]) },
             { name: "Target", role: "lineValues", byMember: { Sales: INDICATORS.Profit } },
-        ]), deps);
+        ], { legendRole: "lineLegend" }), deps);
         expect(m.series.map(s => s.name)).toEqual(["Sales · Actual", "Sales · Target"]);
+    });
+
+    it("missing or blank legend category values are handled cleanly in both legends", () => {
+        const m = transform(buildDualLegendDataView(MONTHS, ["Sales", null], ["Profit", null], [
+            { name: "Dynamic Column", role: "columnValues", byMember: { Sales: INDICATORS.Sales, "∅": INDICATORS.Quantity } },
+            { name: "Dynamic Line", role: "lineValues", byMember: { Profit: INDICATORS.Profit, "∅": INDICATORS.Margin } },
+        ]), deps);
+        expect(m.series.map(s => `${s.kind}:${s.name}`)).toEqual([
+            "column:Sales", "column:(Blank)", "line:Profit", "line:(Blank)",
+        ]);
     });
 });
 
 describe("per-series configuration of dynamic series", () => {
-    const members = ["Sales", "Quantity", "Profit", "Margin"];
-    const build = (memberObjects: Record<string, powerbi.DataViewObjects>, order = members) =>
-        transform(buildGroupedDataView(MONTHS, order, [
-            { name: "Dynamic Column", role: "columnValues", byMember: pick(["Sales", "Quantity"]) },
-            { name: "Dynamic Line", role: "lineValues", byMember: pick(["Profit", "Margin"]) },
-        ], { memberObjects }), deps);
+    const colMembers = ["Sales", "Quantity"];
+    const lineMembers = ["Profit", "Margin"];
+    const build = (
+        colObjs: Record<string, powerbi.DataViewObjects> = {},
+        lineObjs: Record<string, powerbi.DataViewObjects> = {},
+    ) =>
+        transform(buildDualLegendDataView(MONTHS, colMembers, lineMembers, [
+            { name: "Dynamic Column", role: "columnValues", byMember: pick(colMembers) },
+            { name: "Dynamic Line", role: "lineValues", byMember: pick(lineMembers) },
+        ], { columnMemberObjects: colObjs, lineMemberObjects: lineObjs }), deps);
 
-    it("settings are read from the legend item's own object and persisted with its identity", () => {
-        const m = build({ Margin: seriesObjects({ color: { solid: { color: "#123456" } }, rangeMode: "manual", rangeMin: 0, rangeMax: 100 }) });
+    it("settings are read from each legend item's own object and persisted with its kind+member identity", () => {
+        const m = build({}, { Margin: seriesObjects({ color: { solid: { color: "#123456" } }, rangeMode: "manual", rangeMin: 0, rangeMax: 100 }) });
         const margin = m.series.find(s => s.name === "Margin")!;
         expect(margin.settings.color).toBe("#123456");
         expect(margin.selector).toEqual({ data: [{ key: "series:Margin" }] });
-        expect(margin.settingsKey).toBe("m:Margin");
+        expect(margin.settingsKey).toBe("line|m:Margin");
         expect(resolveScales(m.series).get(margin.key)!.domain).toEqual([0, 100]);
     });
 
     it("the example table: every dynamic series gets its own manual range; none affects another", () => {
         const ranges: Record<string, [number, number]> = { Sales: [0, 5e8], Quantity: [0, 50000], Profit: [0, 1e8], Margin: [0, 100] };
-        const objs = Object.fromEntries(Object.entries(ranges).map(([k, [a, b]]) => [k, seriesObjects({ rangeMode: "manual", rangeMin: a, rangeMax: b })]));
-        const m = build(objs);
+        const colObjs = Object.fromEntries(colMembers.map(k => [k, seriesObjects({ rangeMode: "manual", rangeMin: ranges[k][0], rangeMax: ranges[k][1] })]));
+        const lineObjs = Object.fromEntries(lineMembers.map(k => [k, seriesObjects({ rangeMode: "manual", rangeMin: ranges[k][0], rangeMax: ranges[k][1] })]));
+        const m = build(colObjs, lineObjs);
         const scales = resolveScales(m.series);
         for (const s of m.series) expect(scales.get(s.key)!.domain).toEqual(ranges[s.name]);
 
-        const changed = build({ ...objs, Sales: seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 1e9 }) });
+        const changed = build({ ...colObjs, Sales: seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 1e9 }) }, lineObjs);
         const s2 = resolveScales(changed.series);
         for (const s of changed.series.filter(x => x.name !== "Sales")) expect(s2.get(s.key)!.domain).toEqual(ranges[s.name]);
     });
 
-    it("default colours come from the item name, so they are stable and distinct", () => {
-        const m = build({});
-        expect(m.series.map(s => s.settings.color)).toEqual(["Sales", "Quantity", "Profit", "Margin"].map(n => `color-of-${n}`));
+    it("default colours distinguish kind + item name, so they are stable and distinct", () => {
+        const m = build();
+        expect(m.series.map(s => s.settings.color)).toEqual([
+            "color-of-column|Sales",
+            "color-of-column|Quantity",
+            "color-of-line|Profit",
+            "color-of-line|Margin",
+        ]);
     });
 
     it("Show = off on one item hides only that item", () => {

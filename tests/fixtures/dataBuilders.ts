@@ -83,11 +83,23 @@ export function buildGroupedDataView(
     categories: powerbi.PrimitiveValue[],
     members: string[],
     measures: GroupedMeasureSpec[],
-    opts: { legendName?: string; globalObjects?: powerbi.DataViewObjects; memberObjects?: Record<string, powerbi.DataViewObjects> } = {},
+    opts: {
+        legendName?: string;
+        legendRole?: "columnLegend" | "lineLegend";
+        globalObjects?: powerbi.DataViewObjects;
+        memberObjects?: Record<string, powerbi.DataViewObjects>;
+    } = {},
 ): powerbi.DataView {
+    const inferredRole = opts.legendRole
+        ?? (measures.every(m => (Array.isArray(m.role) ? m.role : [m.role]).every(r => r === "columnValues"))
+            ? "columnLegend"
+            : "lineLegend");
     const catSource: powerbi.DataViewMetadataColumn = { displayName: "Month", queryName: "Dates.Month", roles: { category: true }, index: 0 };
     const legendSource: powerbi.DataViewMetadataColumn = {
-        displayName: opts.legendName ?? "Indicator", queryName: "Metric Selector.Indicator", roles: { legend: true }, index: 1,
+        displayName: opts.legendName ?? "Indicator",
+        queryName: inferredRole === "columnLegend" ? "Column Metric Selector.Indicator" : "Line Metric Selector.Indicator",
+        roles: { [inferredRole]: true },
+        index: 1,
     };
     const metaColumns: powerbi.DataViewMetadataColumn[] = [catSource, legendSource];
     const flat: powerbi.DataViewValueColumn[] = [];
@@ -140,4 +152,110 @@ export const INDICATORS: Record<string, (number | null)[]> = {
 
 export function pick(names: string[]): Record<string, (number | null)[]> {
     return Object.fromEntries(names.map(n => [n, INDICATORS[n]]));
+}
+
+/**
+ * Builds a categorical data view with BOTH independent legends populated (Mapping 1 in capabilities.json):
+ *  - `categories` contains `[category, columnLegend]` (Cartesian product of X categories × columnMembers)
+ *  - `values.grouped()` groups by `lineLegend` (one group per lineMember)
+ * Column measures depend only on `columnMembers`; Line measures depend only on `lineMembers`.
+ */
+export function buildDualLegendDataView(
+    categories: powerbi.PrimitiveValue[],
+    columnMembers: (string | null)[],
+    lineMembers: (string | null)[],
+    measures: GroupedMeasureSpec[],
+    opts: {
+        columnLegendName?: string;
+        lineLegendName?: string;
+        globalObjects?: powerbi.DataViewObjects;
+        columnMemberObjects?: Record<string, powerbi.DataViewObjects>;
+        lineMemberObjects?: Record<string, powerbi.DataViewObjects>;
+    } = {},
+): powerbi.DataView {
+    const catSource: powerbi.DataViewMetadataColumn = { displayName: "Month", queryName: "Dates.Month", roles: { category: true }, index: 0 };
+    const colLegendSource: powerbi.DataViewMetadataColumn = {
+        displayName: opts.columnLegendName ?? "Column Indicator",
+        queryName: "Column Metric Selector.Indicator",
+        roles: { columnLegend: true },
+        index: 1,
+    };
+    const lineLegendSource: powerbi.DataViewMetadataColumn = {
+        displayName: opts.lineLegendName ?? "Line Indicator",
+        queryName: "Line Metric Selector.Indicator",
+        roles: { lineLegend: true },
+        index: 2,
+    };
+
+    const flatCats: powerbi.PrimitiveValue[] = [];
+    const flatColMembers: powerbi.PrimitiveValue[] = [];
+    const catIdentities: powerbi.DataViewScopeIdentity[] = [];
+    const colIdentities: powerbi.DataViewScopeIdentity[] = [];
+    const colObjects: powerbi.DataViewObjects[] = [];
+    const rowRef: { xi: number; cm: string | null }[] = [];
+
+    categories.forEach((cat, xi) => {
+        for (const cm of columnMembers) {
+            flatCats.push(cat);
+            flatColMembers.push(cm);
+            catIdentities.push({ key: `cat:${String(cat)}` } as unknown as powerbi.DataViewScopeIdentity);
+            colIdentities.push({ key: `col:${cm ?? "∅"}` } as unknown as powerbi.DataViewScopeIdentity);
+            colObjects.push((cm !== null ? opts.columnMemberObjects?.[cm] : undefined) ?? {});
+            rowRef.push({ xi, cm });
+        }
+    });
+
+    const flatValues: powerbi.DataViewValueColumn[] = [];
+    const groups: powerbi.DataViewValueColumnGroup[] = lineMembers.map(lm => {
+        const lKey = lm === null ? "∅" : lm;
+        const cols = measures.map((m, i) => {
+            const roles: { [r: string]: boolean } = {};
+            const roleList = Array.isArray(m.role) ? m.role : [m.role];
+            for (const r of roleList) roles[r] = true;
+            const source: powerbi.DataViewMetadataColumn = {
+                displayName: m.name,
+                queryName: m.queryName ?? `Measures.${m.name.replace(/\s/g, "")}`,
+                roles, index: i + 3, isMeasure: true, format: m.format, groupName: lm ?? undefined,
+            };
+            const isCol = roleList.includes("columnValues");
+            const values = rowRef.map(({ xi, cm }) => {
+                const key = isCol ? (cm ?? "∅") : lKey;
+                return m.byMember[key]?.[xi] ?? null;
+            });
+            const col: powerbi.DataViewValueColumn = { source, values };
+            if (m.highlightsByMember) {
+                col.highlights = rowRef.map(({ xi, cm }) => {
+                    const key = isCol ? (cm ?? "∅") : lKey;
+                    return m.highlightsByMember![key]?.[xi] ?? null;
+                });
+            }
+            flatValues.push(col);
+            return col;
+        });
+        return {
+            name: lm as unknown as powerbi.PrimitiveValue,
+            identity: { key: `line:${lKey}` } as unknown as powerbi.visuals.CustomVisualOpaqueIdentity,
+            objects: lm !== null ? opts.lineMemberObjects?.[lm] : undefined,
+            values: cols,
+        } as powerbi.DataViewValueColumnGroup;
+    });
+
+    const metaColumns: powerbi.DataViewMetadataColumn[] = [catSource, colLegendSource, lineLegendSource];
+    for (const m of measures) {
+        metaColumns.push({ displayName: m.name, queryName: m.queryName ?? `Measures.${m.name.replace(/\s/g, "")}`, isMeasure: true, index: metaColumns.length });
+    }
+    const values = flatValues as unknown as powerbi.DataViewValueColumns;
+    values.source = lineLegendSource;
+    values.grouped = () => groups;
+
+    return {
+        metadata: { columns: metaColumns, objects: opts.globalObjects },
+        categorical: {
+            categories: [
+                { source: catSource, values: flatCats, identity: catIdentities },
+                { source: colLegendSource, values: flatColMembers, identity: colIdentities, objects: colObjects },
+            ],
+            values,
+        },
+    };
 }
