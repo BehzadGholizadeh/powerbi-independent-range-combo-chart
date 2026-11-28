@@ -77,7 +77,7 @@ function distinctSeries(model: ChartModel): SeriesModel[] {
     return model.series.filter(s => (seen.has(s.settingsKey) ? false : (seen.add(s.settingsKey), true)));
 }
 
-function appearanceSlices(s: SeriesModel, i: number): Slice[] {
+function appearanceSlices(s: SeriesModel, i: number, defaultLabelShow: boolean, defaultLabelColor: string): Slice[] {
     const sel = seriesSelector(s);
     const st = s.settings;
     const u = (p: string) => `series_${i}_${p}`;
@@ -95,11 +95,11 @@ function appearanceSlices(s: SeriesModel, i: number): Slice[] {
             dropdown(u("blanks"), "Blank values", d("series", "blanks", sel), st.blanks),
         );
     }
-    const globalShowLabels = s.kind === "column" ? false : false;
     slices.push(
-        toggle(u("showLabels"), "Data labels", d("series", "showLabels", sel), st.showLabels ?? globalShowLabels),
+        toggle(u("showLabels"), "Data labels", d("series", "showLabels", sel), st.showLabels ?? defaultLabelShow),
         dropdown(u("labelPosition"), "Label position", d("series", "labelPosition", sel), st.labelPosition),
         num(u("labelFontSize"), "Label text size (0 = inherit)", d("series", "labelFontSize", sel), st.labelFontSize, { min: 0, max: 40, unit: "pt" }),
+        color(u("labelColor"), "Label color", d("series", "labelColor", sel), st.labelColor || defaultLabelColor),
         dropdown(u("formatMode"), "Number format mode", d("series", "formatMode", sel), st.formatMode),
         dropdown(u("displayUnits"), "Display units", d("series", "displayUnits", sel), String(st.displayUnits)),
         num(u("decimals"), "Decimal places", d("series", "decimals", sel), st.decimals, { min: 0, max: 6, placeholder: "Auto" }),
@@ -109,9 +109,6 @@ function appearanceSlices(s: SeriesModel, i: number): Slice[] {
     }
     if (st.displayUnits === -1) {
         slices.push(num(u("customDisplayUnit"), "Custom unit divisor", d("series", "customDisplayUnit", sel), st.customDisplayUnit, { min: 1 }));
-    }
-    if (st.labelColor) {
-        slices.push(color(u("labelColor"), "Label color", d("series", "labelColor", sel), st.labelColor));
     }
     return slices;
 }
@@ -291,7 +288,10 @@ export function buildFormattingModel(model: ChartModel, scales: Map<string, Reso
     const cards: Card[] = [];
 
     if (series.length) {
-        cards.push(seriesCard("seriesCard", "Series", series, SERIES_PROPS_APPEARANCE, appearanceSlices));
+        cards.push(seriesCard("seriesCard", "Series", series, SERIES_PROPS_APPEARANCE, (s, i) => {
+            const dl = s.kind === "column" ? g.columnDataLabels : g.lineDataLabels;
+            return appearanceSlices(s, i, dl.show, dl.color);
+        }));
         cards.push(seriesCard("rangeCard", "Series ranges & axes", series, SERIES_PROPS_RANGE, (s, i) => rangeSlices(s, i, scales.get(s.key))));
     }
 

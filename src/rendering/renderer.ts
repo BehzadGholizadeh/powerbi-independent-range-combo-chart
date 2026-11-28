@@ -363,13 +363,7 @@ export class Renderer {
 
             if (s.kind === "column") {
                 if (inner.bandwidth() < 4) continue;
-                let maxW = 0;
-                for (let i = 0; i < s.values.length; i++) {
-                    if (s.values[i] !== null) maxW = Math.max(maxW, measureText(f(s.values[i], i), fontPx));
-                }
-                const step = labelStep(maxW, xBand.step());
                 for (const b of columnGeometry(s, domain, xBand, inner(s.key) ?? 0, inner.bandwidth(), plotH)) {
-                    if (b.index % step !== 0) continue;
                     const text = f(b.value, b.index);
                     const w = measureText(text, fontPx);
                     const negative = b.value < 0 && yScale(b.value) > yScale(0);
@@ -386,7 +380,7 @@ export class Renderer {
                     } else if (pos === "insideBase" && fitsInside) {
                         ty = negative ? b.y + fontPx + 2 : b.y + b.h - 4;
                         inside = true;
-                    } else if (pos === "auto" && !negative && b.y < fontPx + 4 && fitsInside) {
+                    } else if ((pos === "auto" || pos === "outsideEnd") && !negative && b.y < fontPx + 4 && fitsInside) {
                         ty = b.y + fontPx + 2;
                         inside = true;
                     } else {
@@ -400,15 +394,10 @@ export class Renderer {
                     });
                 }
             } else {
-                let maxW = 0;
-                for (let i = 0; i < s.values.length; i++) {
-                    if (s.values[i] !== null) maxW = Math.max(maxW, measureText(f(s.values[i], i), fontPx));
-                }
-                const step = labelStep(maxW, xBand.step());
                 const geo = lineGeometry(s, domain, xBand, plotH);
                 const r = s.settings.markerSize / 2;
                 for (const p of geo.points) {
-                    if (p.index % step !== 0 || p.position !== "inside") continue;
+                    if (p.position !== "inside") continue;
                     const text = f(p.value, p.index);
                     const w = measureText(text, fontPx);
                     const yAbove = p.y - r - 5;

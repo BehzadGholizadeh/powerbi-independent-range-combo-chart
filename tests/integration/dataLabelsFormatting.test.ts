@@ -20,6 +20,23 @@ beforeEach(() => {
 const q = (sel: string) => Array.from(element.querySelectorAll(sel));
 
 describe("Column and Line Data Labels", () => {
+    it("renders Column and Line data labels by default when enabled, and hides them when disabled", () => {
+        const dvDefault = buildDataView(["January", "February"], [
+            { name: "Sales", role: "columnValues", format: "$#,##0", values: [125000000, 145000000] },
+            { name: "Margin", role: "lineValues", format: "0.00%", values: [0.1875, 0.215] },
+        ]);
+        visual.update(updateOptions(dvDefault, 900, 420));
+        expect(q("text.msc-label[data-key='column|Sum(Fact.Sales)']").map(e => e.textContent)).toEqual(["$125M", "$145M"]);
+        expect(q("text.msc-label[data-key='line|Sum(Fact.Margin)']").map(e => e.textContent)).toEqual(["18.75%", "21.50%"]);
+
+        const dvOff = buildDataView(["January", "February"], [
+            { name: "Sales", role: "columnValues", format: "$#,##0", values: [125000000, 145000000] },
+            { name: "Margin", role: "lineValues", format: "0.00%", values: [0.1875, 0.215] },
+        ], { columnDataLabels: { show: false }, lineDataLabels: { show: false } });
+        visual.update(updateOptions(dvOff, 900, 420));
+        expect(q("text.msc-label").length).toBe(0);
+    });
+
     it("enables Column and Line data labels independently", () => {
         const dv1 = buildDataView(["Jan", "Feb"], [
             { name: "Sales", role: "columnValues", format: "$#,##0", values: [125000000, 130000000] },

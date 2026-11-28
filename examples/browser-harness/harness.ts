@@ -14,7 +14,7 @@ class Id {
     getSelector() { return this.key.startsWith("series:") ? { data: [{ key: this.key }] } : {}; }
 }
 
-function host(log: HTMLElement): powerbi.extensibility.visual.IVisualHost {
+function host(log: HTMLElement, box?: HTMLElement): powerbi.extensibility.visual.IVisualHost {
     const colors = new Map<string, string>();
     let selected: Id[] = [];
     const tip = document.createElement("div");
@@ -54,9 +54,11 @@ function host(log: HTMLElement): powerbi.extensibility.visual.IVisualHost {
         tooltipService: {
             enabled: () => true,
             show: (o: powerbi.extensibility.TooltipShowOptions) => {
+                const r = box ? box.getBoundingClientRect() : { left: 0, top: 0 };
                 tip.style.display = "block";
-                tip.style.left = `${o.coordinates[0] + 20}px`;
-                tip.style.top = `${o.coordinates[1] + 20}px`;
+                tip.style.position = "fixed";
+                tip.style.left = `${r.left + o.coordinates[0] + 14}px`;
+                tip.style.top = `${r.top + o.coordinates[1] + 14}px`;
                 tip.innerText = [o.dataItems![0]?.header, ...o.dataItems!.map(d => `${d.displayName}: ${d.value}`)].join("\n");
             },
             move: () => undefined,
@@ -75,7 +77,7 @@ function mount(title: string, measures: MeasureSpec[] | powerbi.DataView, cats: 
     const log = document.createElement("small");
     wrap.append(t, el, log);
     document.getElementById("root")!.appendChild(wrap);
-    const v = new Visual({ element: el, host: host(log) } as unknown as powerbi.extensibility.visual.VisualConstructorOptions);
+    const v = new Visual({ element: el, host: host(log, el) } as unknown as powerbi.extensibility.visual.VisualConstructorOptions);
     v.update({ viewport: { width: w, height: h }, dataViews: [Array.isArray(measures) ? buildDataView(cats, measures, objects) : measures], type: 2 } as unknown as powerbi.extensibility.visual.VisualUpdateOptions);
 }
 
@@ -129,10 +131,9 @@ mount("7 · Two Independent Legends: Column Legend (Sales, Quantity, Orders) + L
     }),
     MONTHS, 1100, 480);
 
-// 8. Complete Number Formatting & Data Labels (Section 14 scenario):
-//    Sales: ~125M ($#,##0), Quantity: ~12,500 (#,##0), Profit Margin: ~18.75% (0.00%), Average Basket: ~1,250,000.50 ($#,##0.00)
-const m8Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
-mount("8 · Number Formatting, Dynamic Format Strings & Data Labels (Sales $M, Qty K, Margin %, Basket $)",
+// 8. Complete Number Formatting & Data Labels (Section 4 & 14 reproducible scenario):
+const m8Months = ["January", "February", "March", "April"];
+mount("8 · Number Formatting, Dynamic Format Strings & Data Labels (January–April)",
     buildDualLegendDataView(
         m8Months,
         ["Sales", "Quantity"],
@@ -142,8 +143,8 @@ mount("8 · Number Formatting, Dynamic Format Strings & Data Labels (Sales $M, Q
                 name: "Dynamic Column",
                 role: "columnValues",
                 byMember: {
-                    Sales: [125e6, 132e6, 118e6, 141e6, 129e6, 150e6],
-                    Quantity: [12500, 13400, 11900, 14200, 12800, 15100],
+                    Sales: [125000000, 145000000, 110000000, 160000000],
+                    Quantity: [12500, 14000, 11200, 15500],
                 },
                 formatByMember: { Sales: "$#,##0", Quantity: "#,##0" },
             },
@@ -151,8 +152,8 @@ mount("8 · Number Formatting, Dynamic Format Strings & Data Labels (Sales $M, Q
                 name: "Dynamic Line",
                 role: "lineValues",
                 byMember: {
-                    "Profit Margin": [0.1875, 0.194, 0.172, 0.215, 0.189, 0.228],
-                    "Average Basket": [1250000.5, 1295000.25, 1210000.75, 1340000.1, 1275000.4, 1390000.85],
+                    "Profit Margin": [0.1875, 0.215, 0.1625, 0.238],
+                    "Average Basket": [1250000.5, 1350000.75, 1150000.25, 1450000.9],
                 },
                 formatByMember: { "Profit Margin": "0.00%", "Average Basket": "$#,##0.00" },
             },

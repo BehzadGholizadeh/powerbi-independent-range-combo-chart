@@ -146,7 +146,7 @@ function defaultValueAxis(): ValueAxisSettings {
 
 function defaultDataLabels<P extends string>(position: P, showBackground: boolean): DataLabelSettings<P> {
     return {
-        show: false,
+        show: true,
         position,
         fontSize: 9,
         color: DEFAULT_TEXT_COLOR,

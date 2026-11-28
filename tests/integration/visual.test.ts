@@ -323,7 +323,7 @@ describe("misc", () => {
     it("data labels are drawn per series when enabled", () => {
         render([
             { name: "S", role: "columnValues", format: "#,0", values: [1000, 2000], objects: seriesObjects({ showLabels: true, displayUnits: "1" }) },
-            { name: "L", role: "lineValues", values: [1, 2] },
+            { name: "L", role: "lineValues", values: [1, 2], objects: seriesObjects({ showLabels: false }) },
         ], ["A", "B"]);
         const labels = q("text.msc-label");
         expect(labels.map(l => l.textContent)).toEqual(["1,000", "2,000"]);
