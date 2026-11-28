@@ -128,3 +128,44 @@ mount("7 · Two Independent Legends: Column Legend (Sales, Quantity, Orders) + L
         lineMemberObjects: { Margin: seriesObjects({ rangeMode: "manual", rangeMin: 0, rangeMax: 100, axisTitle: "Margin %" }) },
     }),
     MONTHS, 1100, 480);
+
+// 8. Complete Number Formatting & Data Labels (Section 14 scenario):
+//    Sales: ~125M ($#,##0), Quantity: ~12,500 (#,##0), Profit Margin: ~18.75% (0.00%), Average Basket: ~1,250,000.50 ($#,##0.00)
+const m8Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+mount("8 · Number Formatting, Dynamic Format Strings & Data Labels (Sales $M, Qty K, Margin %, Basket $)",
+    buildDualLegendDataView(
+        m8Months,
+        ["Sales", "Quantity"],
+        ["Profit Margin", "Average Basket"],
+        [
+            {
+                name: "Dynamic Column",
+                role: "columnValues",
+                byMember: {
+                    Sales: [125e6, 132e6, 118e6, 141e6, 129e6, 150e6],
+                    Quantity: [12500, 13400, 11900, 14200, 12800, 15100],
+                },
+                formatByMember: { Sales: "$#,##0", Quantity: "#,##0" },
+            },
+            {
+                name: "Dynamic Line",
+                role: "lineValues",
+                byMember: {
+                    "Profit Margin": [0.1875, 0.194, 0.172, 0.215, 0.189, 0.228],
+                    "Average Basket": [1250000.5, 1295000.25, 1210000.75, 1340000.1, 1275000.4, 1390000.85],
+                },
+                formatByMember: { "Profit Margin": "0.00%", "Average Basket": "$#,##0.00" },
+            },
+        ],
+        {
+            columnLegendName: "Column Legend",
+            lineLegendName: "Line Legend",
+            globalObjects: {
+                columnDataLabels: { show: true, position: "outsideEnd", displayUnits: "0", fontSize: 9, bold: true },
+                lineDataLabels: { show: true, position: "auto", displayUnits: "0", fontSize: 9, showBackground: true },
+                columnAxis: { displayUnits: "0" },
+                lineAxis: { displayUnits: "0" },
+            },
+        },
+    ),
+    m8Months, 1100, 480);

@@ -9,6 +9,7 @@ export interface MeasureSpec {
     values: (number | null)[];
     highlights?: (number | null)[];
     format?: string;
+    pointFormats?: (string | undefined)[];
     objects?: powerbi.DataViewObjects;
     queryName?: string;
 }
@@ -33,6 +34,7 @@ export function buildDataView(
         };
         metaColumns.push(source);
         const col: powerbi.DataViewValueColumn = { source, values: m.values };
+        if (m.pointFormats) col.objects = m.pointFormats.map(f => (f ? { general: { formatString: f } } : {}));
         if (m.highlights) col.highlights = m.highlights;
         return col;
     }) as unknown as powerbi.DataViewValueColumns;
@@ -68,6 +70,7 @@ export interface GroupedMeasureSpec {
     name: string;
     role: Role | Role[];
     format?: string;
+    formatByMember?: Record<string, string>;
     queryName?: string;
     byMember: Record<string, (number | null)[]>;
     highlightsByMember?: Record<string, (number | null)[]>;
@@ -114,6 +117,16 @@ export function buildGroupedDataView(
             };
             const values = m.byMember[member] ?? categories.map(() => null);
             const col: powerbi.DataViewValueColumn = { source, values };
+            if (m.formatByMember) {
+                col.objects = rowRef.map(({ cm }) => {
+                    const key = isCol ? (cm ?? "∅") : lKey;
+                    const fmt = m.formatByMember![key];
+                    return fmt ? { general: { formatString: fmt } } : {};
+                });
+            }
+            if (m.formatByMember?.[member]) {
+                col.objects = values.map(() => ({ general: { formatString: m.formatByMember![member] } }));
+            }
             const hl = m.highlightsByMember?.[member];
             if (hl) col.highlights = hl;
             flat.push(col);
@@ -223,6 +236,13 @@ export function buildDualLegendDataView(
                 return m.byMember[key]?.[xi] ?? null;
             });
             const col: powerbi.DataViewValueColumn = { source, values };
+            if (m.formatByMember) {
+                col.objects = rowRef.map(({ cm }) => {
+                    const key = isCol ? (cm ?? "∅") : lKey;
+                    const fmt = m.formatByMember![key];
+                    return fmt ? { general: { formatString: fmt } } : {};
+                });
+            }
             if (m.highlightsByMember) {
                 col.highlights = rowRef.map(({ xi, cm }) => {
                     const key = isCol ? (cm ?? "∅") : lKey;
