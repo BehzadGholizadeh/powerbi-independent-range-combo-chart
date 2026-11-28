@@ -164,8 +164,15 @@ and the warning line says how many; the series are still drawn and remain in too
 | Group | Options |
 |---|---|
 | Values | Labels on/off, text size, **Use series colors** (on: labels, title and line use each series' colour; off: choose a text colour and line colour), label density (Auto / Low / Medium / High) |
+| Numbers | Format mode (Inherit / Automatic / Custom), Display units (Inherit series / Auto / None / K / M / B / T / Custom), Decimal places (`0–6` or Auto) |
 | Title | Title on/off, title text size. The title **text** is set per series in *Series ranges & axes → Axis title* (empty = series name). |
 | Axis line and ticks | Axis line on/off (+ colour when series colours are off), tick marks on/off |
+
+## Data Labels, Number Formatting & Tooltips
+
+* **Column data labels** & **Line data labels** cards: independent on/off switches, positions (**Column**: Auto, Outside end, Inside end, Inside center, Inside base; **Line**: Auto, Above, Below, Center), text size, colour, bold, optional contrast background pill, format mode, display units, and decimal precision. Dense labels use automatic collision detection to stay readable.
+* **Tooltips** card: on/off switch, format mode, display units (defaults to **None** so full values are shown), and decimal precision.
+* **Dynamic Format Strings**: measures with Power BI Dynamic Format Strings (including `SWITCH` measures split by **Column legend** or **Line legend**) preserve each category's own currency, percentage, or numeric format across data labels, axes, and tooltips.
 
 ### X-axis formatting
 

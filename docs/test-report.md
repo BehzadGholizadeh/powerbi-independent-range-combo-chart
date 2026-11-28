@@ -1,8 +1,8 @@
 # Test report
 
-Generated 2026-11-23 by `npm run test:report` · Vitest 3.2.4 (jsdom) · Node v24.18.0
+Generated 2026-11-28 · Vitest 3.2.4 (jsdom) · Node v24.18.0
 
-**Automated result: 168 / 168 passed, 0 failed.**
+**Automated result: 189 / 189 passed, 0 failed (12 test files).**
 
 > Automated tests use a fake Power BI host that follows the API typings. They do **not** replace validation in
 > Power BI Desktop — see the [Desktop checklist](#power-bi-desktop-validation-checklist), which has not been executed yet.
@@ -44,6 +44,11 @@ Generated 2026-11-23 by `npm run test:report` · Vitest 3.2.4 (jsdom) · Node v2
 | Multi-select legend (toggle, All / None, keyboard, no cross-filter) | integration/dynamicLegend › multi-select legend |
 | Null, blank and negative values in dynamic series | unit/dynamicSeries › values of dynamic series; integration/dynamicLegend › negative and blank values |
 | Axes hidden with dynamic series | integration/dynamicLegend › hiding every axis keeps each dynamic series' relative geometry |
+| Two independent Legend panels (Column Legend & Line Legend) | unit/dynamicSeries › two independent legends; integration/dynamicLegend › two independent Legend panels, independent multi-select |
+| Column & Line Data Labels (positions, bold, background, collision detection) | integration/dataLabelsFormatting › Column and Line Data Labels |
+| Number formats (integer, decimal, %, currency, negative, zero, blank, locale) | unit/numberFormatting › number format types |
+| Display units (Auto, None, K, M, B, T, Custom) & decimal precision | unit/numberFormatting › display units and decimal precision |
+| Dynamic Format Strings (per-member & per-point) in labels, axes & tooltips | unit/numberFormatting › dynamic format strings in DataView; integration/dataLabelsFormatting › Dynamic format strings, axis numbers and tooltips |
 
 Range calculations are tested independently from rendering: `tests/unit/rangeEngine.test.ts` and
 `tests/unit/scaleResolver.test.ts` import only the pure range modules (no DOM, no host).

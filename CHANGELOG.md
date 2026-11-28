@@ -7,6 +7,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- **Two independent Legend field roles and panels**: **Column legend** (`columnLegend`) and **Line legend**
+  (`lineLegend`) with separate disconnected selector table support, four mutually exclusive `dataViewMappings`,
+  independent **All** / **None** controls, independent checkbox visibility state, and independent Format Pane
+  show/hide toggles.
+- **Complete Number Formatting, Data Labels & Dynamic Format Strings**:
+  - Separate **Column data labels** (`outsideEnd`, `insideEnd`, `insideCenter`, `insideBase`, `auto`) and
+    **Line data labels** (`above`, `below`, `center`, `auto`) cards with bold, background pill, font size, colour,
+    format mode (`inherit`, `auto`, `custom`), display units (`Auto`, `None`, `K`, `M`, `B`, `T`, `Custom`), and
+    decimal places (`0–6`).
+  - 2D bounding-box collision detection for dense Data Labels.
+  - Axis number formatting (**Column axis (Y)** & **Line axis (secondary Y)** *Numbers* group) and **Tooltips** card.
+  - **Power BI Dynamic Format Strings** (`DataViewValueColumn.objects[i].general.formatString`) preserved per point
+    and per dynamic Legend item across Data Labels, Axes, and Tooltips.
+  - Deterministic formatting precedence: element custom > series custom > dynamic point format > measure format > auto.
 - **Legend (dynamic series)** field well (#11). Every measure is evaluated once per legend item; a measure whose
   values differ between items becomes one series per item (Column or Line, from its well). Each generated series
   has its own scale and the full set of per-series settings, stored on the legend item's identity (stable when items

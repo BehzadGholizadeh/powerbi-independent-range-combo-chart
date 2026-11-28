@@ -128,10 +128,10 @@ that every bar and marker keeps the same position relative to the plot height.
 * `rendering/geometry.ts` (pure): column rectangles (baseline = 0 clamped into the domain), line polylines with gap /
   connect handling and **geometric clipping** to the plot band (Liang–Barsky on y), so extreme out-of-range values never
   produce huge SVG coordinates.
-* `rendering/renderer.ts`: D3 data joins into fixed SVG layers — gridlines, columns, lines, indicators, labels, axes,
-  category axis, interaction overlay, legend, warning line. Data labels are thinned by available band width.
-* `utils/format.ts`: measure format strings + display units (auto: K from 10⁴, M from 10⁶, bn from 10⁹); tooltips use
-  full values; percent formats get tick decimals from the ×100 step.
+* `rendering/renderer.ts`: D3 data joins into fixed SVG layers — gridlines, columns, lines, indicators, labels (with 2D bounding-box collision detection and optional background pills), axes,
+  category axis, interaction overlay, two independent legend panels, warning line.
+* `utils/format.ts`: Power BI `valueFormatter` wrapper with deterministic formatting precedence (element custom > series custom > dynamic point format > measure format > auto), display units (`Auto`, `None`, `K`, `M`, `B`, `T`, `Custom`), decimal precision (`0–6`), and double-scaling prevention for percentages/embedded scales.
+* `data/dataTransform.ts`: extracts per-point and per-member **Dynamic Format Strings** from `DataViewValueColumn.objects[i].general.formatString` alongside `getFormatStringByColumn`.
 
 ## 7. Formatting pane architecture
 

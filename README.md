@@ -42,7 +42,8 @@ Status legend: ✅ implemented and covered by automated tests · 🔲 planned.
 
 | Area | Feature | Status |
 |---|---|---|
-| Data | X-axis category, multiple measures in *Column values*, multiple measures in *Line values*, extra *Tooltips* measures | ✅ |
+| Data | X-axis category, multiple measures in *Column values*, multiple measures in *Line values*, independent *Column legend* & *Line legend* roles, extra *Tooltips* measures | ✅ |
+| Formatting | Separate *Column data labels* & *Line data labels* (positions, bold, background, collision detection), *Dynamic Format Strings*, Display Units, Decimal Precision, *Tooltips* card, Axis number formatting | ✅ |
 | Data | **Legend (dynamic series)**: one measure (e.g. a SWITCH over a selector table) + a Legend field → one Column or Line series per legend item, each with its own scale and settings; works next to regular measures — [guide](docs/dynamic-legend.md) | ✅ (Desktop validation pending) |
 | Data | Null / blank / missing values (no bar, line gap or optional connect) | ✅ |
 | Data | Negative and zero values | ✅ |
