@@ -4,10 +4,12 @@ import powerbi from "powerbi-visuals-api";
 import "../style/visual.less";
 import { valueFormatter } from "powerbi-visuals-utils-formattingutils";
 
-import { ChartModel, SeriesModel } from "./data/types";
+import { ChartModel, SeriesKind, SeriesModel } from "./data/types";
 import { emptyModel, transform } from "./data/dataTransform";
 import { gridReference, planAxes, resolveScales, ResolvedScale } from "./scales/scaleResolver";
-import { computeLayout, LEGEND_ALL, LEGEND_NONE, LegendItem } from "./rendering/layout";
+import {
+    computeLayout, LEGEND_COL_ALL, LEGEND_COL_NONE, LEGEND_LINE_ALL, LEGEND_LINE_NONE, LegendItem, LegendPanelInput,
+} from "./rendering/layout";
 import { Renderer } from "./rendering/renderer";
 import { NumberFormatter, seriesTooltipFormatter, seriesValueFormatter } from "./utils/format";
 import { buildTooltip } from "./interactions/tooltip";
@@ -34,7 +36,8 @@ export class Visual implements IVisual {
     private scales = new Map<string, ResolvedScale>();
     private formatters = new Map<string, NumberFormatter>();
     private tooltipFormatters = new Map<string, NumberFormatter>();
-    private legendHidden = new Set<string>();
+    private columnLegendHidden = new Set<string>();
+    private lineLegendHidden = new Set<string>();
     private selected = new Set<number>();
     private viewport: powerbi.IViewport = { width: 0, height: 0 };
 
@@ -61,7 +64,7 @@ export class Visual implements IVisual {
         });
 
         this.renderer = new Renderer(this.chartEl, {
-            onLegendClick: key => { if (this.allowInteractions) this.toggleLegend(key); },
+            onLegendClick: (key, kind) => { if (this.allowInteractions) this.toggleLegend(key, kind); },
             onCategoryClick: (i, multi) => this.selectCategory(i, multi),
             onBackgroundClick: () => {
                 if (!this.allowInteractions) return;
@@ -98,8 +101,10 @@ export class Visual implements IVisual {
                 },
             });
             this.applyHighContrast();
-            const keys = new Set(this.model.series.map(s => s.key));
-            for (const k of [...this.legendHidden]) if (!keys.has(k)) this.legendHidden.delete(k);
+            const colKeys = new Set(this.model.series.filter(s => s.kind === "column").map(s => s.key));
+            const lineKeys = new Set(this.model.series.filter(s => s.kind === "line").map(s => s.key));
+            for (const k of [...this.columnLegendHidden]) if (!colKeys.has(k)) this.columnLegendHidden.delete(k);
+            for (const k of [...this.lineLegendHidden]) if (!lineKeys.has(k)) this.lineLegendHidden.delete(k);
             this.syncSelection(this.selectionManager.getSelectionIds() as ISelectionId[]);
             this.draw();
             this.host.eventService?.renderingFinished(options);
@@ -145,14 +150,18 @@ export class Visual implements IVisual {
     }
 
     /**
-     * Local series visibility. Independent per item (no Ctrl needed); never touches the selection manager, so
-     * report filters and other visuals are not affected. Keys are stable (measure + legend member value).
+     * Local series visibility, completely independent between Column Legend and Line Legend.
+     * Never touches the selection manager, so report filters and other visuals are not affected.
      */
-    private toggleLegend(key: string): void {
-        if (key === LEGEND_ALL) this.legendHidden.clear();
-        else if (key === LEGEND_NONE) for (const s of this.model.series) this.legendHidden.add(s.key);
-        else if (this.legendHidden.has(key)) this.legendHidden.delete(key);
-        else this.legendHidden.add(key);
+    private toggleLegend(key: string, kind: SeriesKind): void {
+        const hidden = kind === "column" ? this.columnLegendHidden : this.lineLegendHidden;
+        const allKey = kind === "column" ? LEGEND_COL_ALL : LEGEND_LINE_ALL;
+        const noneKey = kind === "column" ? LEGEND_COL_NONE : LEGEND_LINE_NONE;
+        if (key === allKey) hidden.clear();
+        else if (key === noneKey) {
+            for (const s of this.model.series) if (s.kind === kind) hidden.add(s.key);
+        } else if (hidden.has(key)) hidden.delete(key);
+        else hidden.add(key);
         this.draw();
     }
 
@@ -191,20 +200,35 @@ export class Visual implements IVisual {
         this.messageEl.style.display = "none";
 
         const shown = model.series.filter(s => s.settings.show);
-        this.visible = shown.filter(s => !this.legendHidden.has(s.key));
+        const hiddenFor = (kind: SeriesKind) => (kind === "column" ? this.columnLegendHidden : this.lineLegendHidden);
+        this.visible = shown.filter(s => !hiddenFor(s.kind).has(s.key));
         this.scales = resolveScales(this.visible);
         this.formatters = new Map(this.visible.map(s => [s.key, seriesValueFormatter(s, this.host.locale)]));
         this.tooltipFormatters = new Map(this.visible.map(s => [s.key, seriesTooltipFormatter(s, this.host.locale)]));
 
-        const legendItems: LegendItem[] = shown.map(s => ({
-            key: s.key, name: s.name, kind: s.kind, color: s.settings.color, hidden: this.legendHidden.has(s.key),
-        }));
-        if (model.settings.legend.showControls && shown.length > 1 && this.allowInteractions) {
-            legendItems.unshift(
-                { key: LEGEND_ALL, name: "All", kind: "control", color: "", hidden: false },
-                { key: LEGEND_NONE, name: "None", kind: "control", color: "", hidden: false },
-            );
-        }
+        const buildPanel = (kind: SeriesKind, title: string, showPanel: boolean): LegendPanelInput => {
+            if (!showPanel) return { kind, title, items: [] };
+            const family = shown.filter(s => s.kind === kind);
+            if (!family.length) return { kind, title, items: [] };
+            const hidden = hiddenFor(kind);
+            const items: LegendItem[] = family.map(s => ({
+                key: s.key, name: s.name, kind: s.kind, color: s.settings.color, hidden: hidden.has(s.key),
+            }));
+            if (model.settings.legend.showControls && family.length > 1 && this.allowInteractions) {
+                items.unshift(
+                    { key: kind === "column" ? LEGEND_COL_ALL : LEGEND_LINE_ALL, name: "All", kind: "control", color: "", hidden: false },
+                    { key: kind === "column" ? LEGEND_COL_NONE : LEGEND_LINE_NONE, name: "None", kind: "control", color: "", hidden: false },
+                );
+            }
+            return { kind, title, items };
+        };
+
+        const colTitle = model.columnLegendName ? `${model.columnLegendName}:` : "Columns:";
+        const lineTitle = model.lineLegendName ? `${model.lineLegendName}:` : "Lines:";
+        const legendPanels: LegendPanelInput[] = [
+            buildPanel("column", colTitle, model.settings.legend.showColumnLegend),
+            buildPanel("line", lineTitle, model.settings.legend.showLineLegend),
+        ];
 
         const warnings: string[] = [];
         if (model.settings.general.showWarnings) {
@@ -216,7 +240,7 @@ export class Visual implements IVisual {
         const layoutInput = {
             width, height,
             settings: model.settings,
-            legendItems,
+            legendPanels,
             categoryLabels: model.category.labels,
             categoryName: model.category.displayName,
             gridReference: gridReference(this.visible, this.scales, model.settings.gridlines.reference),
@@ -236,7 +260,6 @@ export class Visual implements IVisual {
             visible: this.visible,
             scales: this.scales,
             layout,
-            legendHidden: this.legendHidden,
             selected: this.selected,
             warnings,
             formatters: this.formatters,

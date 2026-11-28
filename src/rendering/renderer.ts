@@ -5,9 +5,9 @@
 import { select, Selection } from "d3-selection";
 import { line as d3line } from "d3-shape";
 import { scaleBand } from "d3-scale";
-import { ChartModel, SeriesModel } from "../data/types";
+import { ChartModel, SeriesKind, SeriesModel } from "../data/types";
 import { ResolvedScale } from "../scales/scaleResolver";
-import { axisSettingsFor, ChartLayout, categoryIndexAt, LEGEND_CHECK, LEGEND_SWATCH, LEGEND_TEXT_X } from "./layout";
+import { axisSettingsFor, ChartLayout, categoryIndexAt, LEGEND_CHECK, LEGEND_SWATCH, LEGEND_TEXT_X, LegendPanelLayout } from "./layout";
 import { columnGeometry, labelStep, lineGeometry, Pt, seriesScale } from "./geometry";
 import { NumberFormatter } from "../utils/format";
 import { FONT_FAMILY, measureText, ptToPx, truncate } from "../utils/textMeasure";
@@ -17,7 +17,6 @@ export interface RenderState {
     visible: SeriesModel[];
     scales: Map<string, ResolvedScale>;
     layout: ChartLayout;
-    legendHidden: Set<string>;
     selected: Set<number>;
     warnings: string[];
     formatters: Map<string, NumberFormatter>;
@@ -25,7 +24,7 @@ export interface RenderState {
 }
 
 export interface RenderCallbacks {
-    onLegendClick(key: string): void;
+    onLegendClick(key: string, kind: SeriesKind): void;
     onCategoryClick(index: number, multiSelect: boolean): void;
     onBackgroundClick(): void;
     onHover(index: number, e: MouseEvent): void;
@@ -454,17 +453,34 @@ export class Renderer {
     }
 
     /**
-     * Checkbox-style legend: a click (no Ctrl needed) switches one series on/off locally and leaves every other
-     * item as it is. All / None switch every series. Nothing here calls the selection manager, so the legend never
-     * filters or highlights other visuals.
+     * Two independent checkbox-style legend panels (Column Legend and Line Legend):
+     * a click (no Ctrl needed) switches one series on/off locally within its own family and leaves every other
+     * item and the other legend panel untouched. Nothing here calls the selection manager.
      */
     private renderLegend(st: RenderState): void {
         const l = st.layout.legend;
         const fs = st.model.settings.legend;
         const fontPx = ptToPx(fs.fontSize);
         this.legend.attr("transform", `translate(4,${l.y})`);
-        const items = this.legend.selectAll<SVGGElement, (typeof l.items)[number]>("g.msc-legend-item")
-            .data(l.items, d => d.key)
+
+        const panels = this.legend.selectAll<SVGGElement, LegendPanelLayout>("g.msc-legend-panel")
+            .data(l.panels, p => p.kind)
+            .join(enter => {
+                const g = enter.append("g").classed("msc-legend-panel", true);
+                g.append("text").classed("msc-legend-panel-title", true);
+                return g;
+            })
+            .attr("class", p => `msc-legend-panel msc-legend-${p.kind}`)
+            .attr("data-legend-kind", p => p.kind)
+            .attr("transform", p => `translate(0,${p.y})`);
+
+        panels.select<SVGTextElement>("text.msc-legend-panel-title")
+            .attr("x", 0).attr("y", p => p.rowHeight / 2).attr("dy", "0.32em")
+            .attr("font-size", fontPx).attr("font-weight", 600).attr("fill", fs.color)
+            .text(p => p.title);
+
+        const items = panels.selectAll<SVGGElement, LegendPanelLayout["items"][number]>("g.msc-legend-item")
+            .data(p => p.items.map(it => ({ ...it, _panelKind: p.kind, _rowHeight: p.rowHeight })), d => d.key)
             .join(enter => {
                 const g = enter.append("g").classed("msc-legend-item", true).style("cursor", "pointer");
                 g.append("rect").classed("msc-legend-hit", true).attr("fill", "transparent");
@@ -474,27 +490,28 @@ export class Renderer {
             })
             .classed("msc-legend-control", d => d.kind === "control")
             .attr("data-key", d => d.key)
+            .attr("data-panel", d => d._panelKind)
             .attr("transform", d => `translate(${d.x},${d.y})`)
             .attr("opacity", d => (d.hidden && d.kind !== "control" ? 0.55 : 1))
             .attr("tabindex", 0)
             .attr("role", d => (d.kind === "control" ? "button" : "checkbox"))
             .attr("aria-checked", d => (d.kind === "control" ? null : String(!d.hidden)))
             .attr("aria-label", d => (d.kind === "control"
-                ? `${d.name === "All" ? "Show" : "Hide"} all series`
+                ? `${d.name === "All" ? "Show" : "Hide"} all ${d._panelKind} series`
                 : `${d.name} (${d.kind}). ${d.hidden ? "Hidden" : "Shown"}. Press Enter or Space to ${d.hidden ? "show" : "hide"}.`))
             .on("click", (e: MouseEvent, d) => {
                 e.stopPropagation();
-                this.callbacks.onLegendClick(d.key);
+                this.callbacks.onLegendClick(d.key, d._panelKind);
             })
             .on("keydown", (e: KeyboardEvent, d) => {
                 if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    this.callbacks.onLegendClick(d.key);
+                    this.callbacks.onLegendClick(d.key, d._panelKind);
                 }
             });
-        items.select<SVGRectElement>("rect.msc-legend-hit").attr("width", d => d.w).attr("height", l.rowHeight);
+        items.select<SVGRectElement>("rect.msc-legend-hit").attr("width", d => d.w).attr("height", d => d._rowHeight);
         items.select<SVGTextElement>("text.msc-legend-text")
-            .attr("x", d => (d.kind === "control" ? 5 : LEGEND_TEXT_X)).attr("y", l.rowHeight / 2).attr("dy", "0.32em")
+            .attr("x", d => (d.kind === "control" ? 5 : LEGEND_TEXT_X)).attr("y", d => d._rowHeight / 2).attr("dy", "0.32em")
             .attr("font-size", fontPx).attr("fill", fs.color)
             .attr("font-weight", d => (d.kind === "control" ? 600 : null))
             .attr("text-decoration", d => (d.kind === "control" ? "underline" : null))
@@ -503,7 +520,7 @@ export class Renderer {
             const g = select(nodes[i]);
             g.selectAll("*").remove();
             if (d.kind === "control") return;
-            const cy = l.rowHeight / 2;
+            const cy = d._rowHeight / 2;
             g.append("rect").classed("msc-legend-check", true)
                 .attr("x", 0.5).attr("y", cy - LEGEND_CHECK / 2).attr("width", LEGEND_CHECK).attr("height", LEGEND_CHECK).attr("rx", 2)
                 .attr("stroke", d.hidden ? fs.color : d.color).attr("stroke-width", 1)

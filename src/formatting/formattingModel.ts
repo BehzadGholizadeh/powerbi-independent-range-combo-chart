@@ -238,6 +238,8 @@ export function buildFormattingModel(model: ChartModel, scales: Map<string, Reso
     }
 
     cards.push(simpleCard("legendCard", "Legend", "legend", [
+        toggle("legend_showColumnLegend", "Show column legend", d("legend", "showColumnLegend"), g.legend.showColumnLegend),
+        toggle("legend_showLineLegend", "Show line legend", d("legend", "showLineLegend"), g.legend.showLineLegend),
         dropdown("legend_position", "Position", d("legend", "position"), g.legend.position),
         num("legend_fontSize", "Text size", d("legend", "fontSize"), g.legend.fontSize, { min: 6, max: 40, unit: "pt" }),
         color("legend_color", "Text color", d("legend", "color"), g.legend.color),

@@ -98,7 +98,15 @@ export interface GridlineSettings {
 }
 
 export interface GlobalSettings {
-    legend: { show: boolean; position: "top" | "bottom"; fontSize: number; color: string; showControls: boolean };
+    legend: {
+        show: boolean;
+        showColumnLegend: boolean;
+        showLineLegend: boolean;
+        position: "top" | "bottom";
+        fontSize: number;
+        color: string;
+        showControls: boolean;
+    };
     categoryAxis: CategoryAxisSettings;
     columnAxis: ValueAxisSettings;
     lineAxis: ValueAxisSettings;
@@ -150,8 +158,10 @@ export interface ChartModel {
     tooltipExtras: TooltipExtra[];
     settings: GlobalSettings;
     hasHighlights: boolean;
-    /** Display name of the Legend field, or null when no Legend field is used. */
-    legendName: string | null;
+    /** Display name of the Column legend field, or null when not used. */
+    columnLegendName: string | null;
+    /** Display name of the Line legend field, or null when not used. */
+    lineLegendName: string | null;
 }
 
 export interface RangeResult {
