@@ -304,11 +304,21 @@ export function buildFormattingModel(model: ChartModel, scales: Map<string, Reso
         toggle("legend_showControls", "Show All / None buttons", d("legend", "showControls"), g.legend.showControls),
     ], { value: g.legend.show }));
 
-    cards.push(simpleCard("axesVisibilityCard", "Global axis visibility", "axesVisibility", [
-        toggle("axes_showAllAxes", "Show all axes", d("axesVisibility", "showAllAxes"), g.axesVisibility.showAllAxes),
-    ]));
+    const showAllAxes = g.axesVisibility.showAllAxes;
+    const allAxesDesc = d("axesVisibility", "showAllAxes");
+    cards.push({
+        uid: "axesVisibilityCard",
+        displayName: "Global axis visibility",
+        topLevelToggle: {
+            uid: "axes_showAllAxes",
+            suppressDisplayName: true,
+            control: { type: "ToggleSwitch", properties: { descriptor: allAxesDesc, value: showAllAxes } },
+        },
+        groups: [],
+        revertToDefaultDescriptors: [allAxesDesc],
+    });
 
-    cards.push(groupedCard("xCard", "X-axis", "categoryAxis", [
+    const xCard = groupedCard("xCard", "X-axis", "categoryAxis", [
         ["Values", [
             toggle("x_showLabels", "Labels", d("categoryAxis", "showLabels"), x.showLabels),
             num("x_fontSize", "Text size", d("categoryAxis", "fontSize"), x.fontSize, { min: 6, max: 40, unit: "pt" }),
@@ -330,10 +340,17 @@ export function buildFormattingModel(model: ChartModel, scales: Map<string, Reso
         ["Layout", [
             num("x_innerPadding", "Space between categories", d("categoryAxis", "innerPadding"), x.innerPadding, { min: 0, max: 90, unit: "%" }),
         ]],
-    ], x.show));
-
-    cards.push(valueAxisCard("columnAxisCard", "Column axis (Y)", "columnAxis", g.columnAxis));
-    cards.push(valueAxisCard("lineAxisCard", "Line axis (secondary Y)", "lineAxis", g.lineAxis));
+    ], x.show);
+    const colAxisCard = valueAxisCard("columnAxisCard", "Column axis (Y)", "columnAxis", g.columnAxis);
+    const lineAxisCard = valueAxisCard("lineAxisCard", "Line axis (secondary Y)", "lineAxis", g.lineAxis);
+    if (!showAllAxes) {
+        const reason = "Global axis visibility is turned off";
+        for (const c of [xCard, colAxisCard, lineAxisCard]) {
+            c.disabled = true;
+            c.disabledReason = reason;
+        }
+    }
+    cards.push(xCard, colAxisCard, lineAxisCard);
 
     cards.push(groupedCard("gridCard", "Gridlines", "gridlines", [
         ["Gridlines", [
