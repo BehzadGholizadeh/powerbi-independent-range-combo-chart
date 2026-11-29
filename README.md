@@ -42,7 +42,7 @@ Status legend: ✅ implemented and covered by automated tests · 🔲 planned.
 
 | Area | Feature | Status |
 |---|---|---|
-| Data | X-axis category, multiple measures in *Column values*, multiple measures in *Line values*, independent *Column legend* & *Line legend* roles, extra *Tooltips* measures | ✅ |
+| Data | X-axis category (with native **Drill Down / Drill Up / Expand All** hierarchy support), multiple measures in *Column values*, multiple measures in *Line values*, independent *Column legend* & *Line legend* roles, extra *Tooltips* measures | ✅ (Desktop validation pending) |
 | Formatting | Separate *Column data labels* & *Line data labels* (positions, bold, background, collision detection), *Dynamic Format Strings*, Display Units, Decimal Precision, *Tooltips* card, Axis number formatting | ✅ |
 | Data | **Two independent Legends (`Column legend` & `Line legend`)**: separate `SWITCH` measures + independent selector tables → independent Column and Line series with two separate multi-select Legend panels — [guide](docs/dynamic-legend.md) | ✅ (Desktop validation pending) |
 | Data | Null / blank / missing values (no bar, line gap or optional connect) | ✅ |
@@ -133,8 +133,8 @@ See [docs/development-guide.md](docs/development-guide.md) for project layout, c
 npm test
 ```
 
-190 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
-layout, axis visibility/formatting, two independent dynamic legends, number formatting/data labels/dynamic format strings, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
+198 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
+layout, axis visibility/formatting, hierarchical drill-down/expand-all, two independent dynamic legends, number formatting/data labels/dynamic format strings, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
 host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes). Latest results: [docs/test-report.md](docs/test-report.md).
 
 `examples/sample-data.csv` contains synthetic data for manual testing in Power BI Desktop.

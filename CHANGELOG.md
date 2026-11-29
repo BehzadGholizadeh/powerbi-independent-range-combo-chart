@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- **Native Power BI Drill Down & Drill Up (`drilldown.roles: ["category"]`)**:
+  - X-axis supports multi-level hierarchies (Date, Store, Product, etc.) with Power BI's native header drill
+    controls (Drill Up, Drill Mode, Drill Down on a point, Go to Next Level, Expand All Down One Level) and
+    context-menu drill actions.
+  - Multi-column category handling in `dataTransform.ts` preserves parent context (`Parent · Child` labels and
+    chained `withCategory` selection IDs) during **Expand All**, while keeping **Column legend**, **Line legend**,
+    independent scales, manual ranges, Data Labels, and Dynamic Format Strings intact across drill levels.
+  - 8 integration tests in `tests/integration/drilldown.test.ts` + browser-harness Scenario 9 (`Year · Quarter`).
 - **Two independent Legend field roles and panels**: **Column legend** (`columnLegend`) and **Line legend**
   (`lineLegend`) with separate disconnected selector table support, four mutually exclusive `dataViewMappings`,
   independent **All** / **None** controls, independent checkbox visibility state, and independent Format Pane

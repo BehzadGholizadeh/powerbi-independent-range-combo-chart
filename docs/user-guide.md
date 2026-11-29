@@ -174,6 +174,12 @@ and the warning line says how many; the series are still drawn and remain in too
 * **Tooltips** card: on/off switch, format mode, display units (defaults to **None** so full values are shown), and decimal precision.
 * **Dynamic Format Strings**: measures with Power BI Dynamic Format Strings (including `SWITCH` measures split by **Column legend** or **Line legend**) preserve each category's own currency, percentage, or numeric format across data labels, axes, and tooltips.
 
+## Hierarchical Drill Down & Drill Up
+
+* Drag a hierarchy or multiple fields (e.g., `Year → Quarter → Month → Day`, `Region → City → Store`, or `Category → Subcategory → Product`) into **X-axis (Category)**.
+* Use Power BI's native visual header buttons (**Drill Up**, **Turn on Drill Down**, **Go to Next Level**, **Expand All Down One Level**) or the right-click context menu.
+* Drilling updates both Column and Line series together while preserving **Column legend** / **Line legend** visibility states, independent scales, manual min/max ranges, Data Labels, and Tooltips.
+
 ### X-axis formatting
 
 | Group | Options |

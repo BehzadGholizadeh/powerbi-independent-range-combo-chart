@@ -154,7 +154,7 @@ range values are passed through untouched.
 | Interaction | Implementation |
 |---|---|
 | Tooltip | transparent overlay over the plot; x → category via the band step (gaps included); `tooltipService.show` with every visible series' real value and tooltip-well measures |
-| Selection | click / Ctrl / Shift / Meta → `selectionManager.select(categoryId, multi)`; unselected categories at 35 % opacity |
+| Selection & Drill | click / Ctrl / Shift / Meta → `selectionManager.select(categoryId, multi)`; chained `withCategory` across active hierarchy levels (`Parent · Child` when expanded) enables native Power BI Drill Down, Drill Up, Next Level, Expand All, and context-menu drill (`capabilities.json` `drilldown.roles: ["category"]`) |
 | Clear | click on empty area or Esc → `selectionManager.clear()` |
 | Bookmarks | `registerOnSelectCallback` re-syncs the selection |
 | Context menu | `selectionManager.showContextMenu` |
