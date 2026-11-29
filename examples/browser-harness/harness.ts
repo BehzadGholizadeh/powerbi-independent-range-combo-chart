@@ -224,3 +224,27 @@ mount("10b · Bulk Show All Column Axes = OFF (Line axes remain visible)", m10, 
 mount("10c · Bulk Show All Line Axes = OFF (Column axes remain visible)", m10, MONTHS, 760, 320, {
     lineAxis: { show: false },
 });
+
+// 11a. External Store Cross-Highlighting (Store A out of 3 stores, all 12 months preserved)
+const storeASales = [12e6, 15e6, 11e6, 14e6, 10e6, 18e6, 16e6, 13e6, 14e6, 15e6, 17e6, 19e6];
+const totalSales11 = MONTHS.map((_, i) => storeASales[i] * 3);
+const marginAll11 = [0.18, 0.19, 0.17, 0.20, 0.16, 0.22, 0.21, 0.18, 0.19, 0.20, 0.22, 0.23];
+const marginA11 = [0.24, 0.25, 0.22, 0.26, 0.21, 0.28, 0.27, 0.23, 0.24, 0.25, 0.27, 0.29];
+mount("11a · External Store Filter / Cross-Highlight (Store A selected, all 12 months preserved)", [
+    { name: "Sales", role: "columnValues", format: "$#,##0", values: totalSales11, highlights: storeASales },
+    { name: "Profit Margin", role: "lineValues", format: "0.00%", values: marginAll11, highlights: marginA11 },
+], MONTHS, 950, 380);
+
+// 11b. Sorted by Sales Descending (Two Independent Legends + Data Labels)
+mount("11b · Sorted by Sales Descending (Apr → Feb → Jan → Mar)",
+    buildDualLegendDataView(
+        ["April", "February", "January", "March"],
+        ["Sales", "Quantity"],
+        ["Profit Margin", "Average Basket"],
+        [
+            { name: "Dynamic Column", role: "columnValues", byMember: { Sales: [160e6, 145e6, 125e6, 110e6], Quantity: [15500, 14000, 12500, 11200] }, formatByMember: { Sales: "$#,##0", Quantity: "#,##0" } },
+            { name: "Dynamic Line", role: "lineValues", byMember: { "Profit Margin": [0.238, 0.215, 0.1875, 0.1625], "Average Basket": [1.45e6, 1.35e6, 1.25e6, 1.15e6] }, formatByMember: { "Profit Margin": "0.00%", "Average Basket": "$#,##0.00" } },
+        ],
+        { columnLegendName: "Column Legend", lineLegendName: "Line Legend" },
+    ),
+    [], 950, 420);
