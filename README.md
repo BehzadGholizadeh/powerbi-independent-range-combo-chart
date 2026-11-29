@@ -75,7 +75,7 @@ Format pane cards:
 |---|---|
 | **Series** | per series: show, colour, transparency, line width/style, markers, blank handling, data labels, display units, decimals |
 | **Series ranges & axes** | per series: range mode, minimum, maximum, include zero, padding, nice rounding, out-of-range behaviour, scale group, show value axis, axis position |
-| **X-axis**, **Column axis (Y)**, **Line axis (secondary Y)**, **Gridlines** | standard-style axis visibility and formatting |
+| **Global axis visibility**, **X-axis**, **Column axis (Y)**, **Line axis (secondary Y)**, **Gridlines** | master *Show all axes* override, bulk Column/Line axis visibility, X-axis, and independent gridlines |
 | **Legend**, **Column data labels**, **Line data labels**, **Tooltips**, **Range warnings** | two independent legend controls, separate data label cards, tooltip & warning settings |
 
 Details: [User guide](docs/user-guide.md).
@@ -133,8 +133,8 @@ See [docs/development-guide.md](docs/development-guide.md) for project layout, c
 npm test
 ```
 
-198 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
-layout, axis visibility/formatting, hierarchical drill-down/expand-all, two independent dynamic legends, number formatting/data labels/dynamic format strings, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
+205 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
+layout, global/bulk/per-series axis visibility and formatting, hierarchical drill-down/expand-all, two independent dynamic legends, number formatting/data labels/dynamic format strings, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
 host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes). Latest results: [docs/test-report.md](docs/test-report.md).
 
 `examples/sample-data.csv` contains synthetic data for manual testing in Power BI Desktop.

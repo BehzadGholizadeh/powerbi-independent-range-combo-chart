@@ -150,10 +150,12 @@ An axis is drawn for a series when **both** are on:
 
 | Goal | How |
 |---|---|
-| Hide all value axes | turn off the *Column axis* and *Line axis* cards |
+| Hide every axis with one click | turn off **Global axis visibility → Show all axes** (restores all lower-level settings when turned back on) |
+| Hide all Column axes (keep Line axes) | turn off the **Column axis (Y)** card switch |
+| Hide all Line axes (keep Column axes) | turn off the **Line axis (secondary Y)** card switch |
 | Keep one axis per kind | leave the cards on, turn *Show value axis* off for the other series |
 | Hide the X-axis | turn off the *X-axis* card |
-| Fully minimalist chart | turn off X-axis, Column axis, Line axis, Gridlines (and Legend if wanted) |
+| Fully minimalist chart | turn off **Show all axes** (and optionally Gridlines and Legend) |
 
 Axes on the same side are stacked outward in field-well order; **Axis position** (left/right) is per series.
 If the visual is too narrow, the outermost visible axes are hidden automatically (the plot keeps ≥ 40 % of the width)

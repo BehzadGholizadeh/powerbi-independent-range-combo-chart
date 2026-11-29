@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- **Global & Bulk Axis Visibility Controls**:
+  - **Global axis visibility** card (`axesVisibility.showAllAxes`, default on): master override that hides all axes
+    (X-axis, all Column Y-axes, all Line Y-axes, titles, labels, lines, ticks) with one click without resetting
+    lower-level settings, and leaves **Gridlines** independent.
+  - Precedence: Global **Show all axes** → Group bulk (**Column axis (Y)** / **Line axis (secondary Y)** / **X-axis**) →
+    Individual series **Show value axis**. Persists across hierarchy drill levels and dynamic Legend series.
+  - 7 integration tests in `tests/integration/bulkAxisVisibility.test.ts` + browser-harness Scenarios 10a–10c.
 - **Native Power BI Drill Down & Drill Up (`drilldown.roles: ["category"]`)**:
   - X-axis supports multi-level hierarchies (Date, Store, Product, etc.) with Power BI's native header drill
     controls (Drill Up, Drill Mode, Drill Down on a point, Go to Next Level, Expand All Down One Level) and

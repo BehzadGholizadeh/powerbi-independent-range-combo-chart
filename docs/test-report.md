@@ -2,7 +2,7 @@
 
 Generated 2026-11-29 · Vitest 3.2.4 (jsdom) · Node v24.18.0
 
-**Automated result: 198 / 198 passed, 0 failed (13 test files).**
+**Automated result: 205 / 205 passed, 0 failed (14 test files).**
 
 > Automated tests use a fake Power BI host that follows the API typings. They do **not** replace validation in
 > Power BI Desktop — see the [Desktop checklist](#power-bi-desktop-validation-checklist), which has not been executed yet.
@@ -50,6 +50,7 @@ Generated 2026-11-29 · Vitest 3.2.4 (jsdom) · Node v24.18.0
 | Display units (Auto, None, K, M, B, T, Custom) & decimal precision | unit/numberFormatting › display units and decimal precision |
 | Dynamic Format Strings (per-member & per-point) in labels, axes & tooltips | unit/numberFormatting › dynamic format strings in DataView; integration/dataLabelsFormatting › Dynamic format strings, axis numbers and tooltips |
 | Native Drill Down / Drill Up / Expand All across Date, Store & Product hierarchies | integration/drilldown (8 tests) |
+| Global & Bulk Axis Visibility (Show All Axes override, Column/Line bulk switches, drill & gridline independence) | integration/bulkAxisVisibility (7 tests) |
 
 Range calculations are tested independently from rendering: `tests/unit/rangeEngine.test.ts` and
 `tests/unit/scaleResolver.test.ts` import only the pure range modules (no DOM, no host).
