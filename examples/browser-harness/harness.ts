@@ -4,7 +4,7 @@
  */
 import powerbi from "powerbi-visuals-api";
 import { Visual } from "../../src/visual";
-import { buildDataView, buildDualLegendDataView, MONTHS, MeasureSpec, pick, sampleMeasures, seriesObjects } from "../../tests/fixtures/dataBuilders";
+import { buildDataView, buildDualLegendDataView, buildHierarchyDataView, MONTHS, MeasureSpec, pick, sampleMeasures, seriesObjects } from "../../tests/fixtures/dataBuilders";
 
 const PALETTE = ["#118DFF", "#12239E", "#E66C37", "#6B007B", "#E044A7", "#744EC2", "#D9B300", "#D64550"];
 
@@ -170,3 +170,44 @@ mount("8 · Number Formatting, Dynamic Format Strings & Data Labels (January–A
         },
     ),
     m8Months, 1100, 480);
+
+// 9. Hierarchical Expand All (Year · Quarter) + Two Independent Legends + Data Labels
+mount("9 · Hierarchy Expand All (Year · Quarter) + Two Independent Legends + Data Labels",
+    buildHierarchyDataView(
+        [
+            { name: "Year", values: ["2025", "2025", "2025", "2025", "2026", "2026", "2026", "2026"] },
+            { name: "Quarter", values: ["Q1", "Q2", "Q3", "Q4", "Q1", "Q2", "Q3", "Q4"] },
+        ],
+        ["Sales", "Quantity"],
+        ["Profit Margin", "Average Basket"],
+        [
+            {
+                name: "Dynamic Column",
+                role: "columnValues",
+                byMember: {
+                    Sales: [95e6, 105e6, 102e6, 118e6, 115e6, 128e6, 122e6, 145e6],
+                    Quantity: [9500, 10500, 10100, 11900, 11400, 12700, 12100, 14400],
+                },
+                formatByMember: { Sales: "$#,##0", Quantity: "#,##0" },
+            },
+            {
+                name: "Dynamic Line",
+                role: "lineValues",
+                byMember: {
+                    "Profit Margin": [0.165, 0.178, 0.172, 0.195, 0.188, 0.205, 0.198, 0.228],
+                    "Average Basket": [1.05e6, 1.12e6, 1.09e6, 1.21e6, 1.18e6, 1.26e6, 1.22e6, 1.38e6],
+                },
+                formatByMember: { "Profit Margin": "0.00%", "Average Basket": "$#,##0.00" },
+            },
+        ],
+        {
+            columnLegendName: "Column Legend",
+            lineLegendName: "Line Legend",
+            globalObjects: {
+                columnDataLabels: { show: true, position: "outsideEnd", displayUnits: "0", fontSize: 9, bold: true },
+                lineDataLabels: { show: true, position: "auto", displayUnits: "0", fontSize: 9, showBackground: true },
+                categoryAxis: { showTitle: true },
+            },
+        },
+    ),
+    [], 1100, 480);
