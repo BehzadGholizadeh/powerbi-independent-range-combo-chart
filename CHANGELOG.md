@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- **Standard Power BI Sorting (`sorting.default`)**:
+  - Enables Power BI's native **Sort axis** menu (category ascending/descending and sort by selected Column or
+    Line measure, including date hierarchies and active Drill Down levels) while keeping all series, Data Labels,
+    Tooltips, category identities, and both independent Legends synchronized.
 - **Global & Bulk Axis Visibility Controls**:
   - **Global axis visibility** card (`axesVisibility.showAllAxes`, default on): master override that hides all axes
     (X-axis, all Column Y-axes, all Line Y-axes, titles, labels, lines, ticks) with one click without resetting
@@ -54,7 +58,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - Per-series **Axis title** text.
 - 27 tests for axis visibility and formatting, including a check that hiding axes leaves series geometry unchanged.
 
-### Changed
+### Fixed
+- **External Filtering / Cross-Highlighting**: Line series (`path.msc-line-hl`, `circle.msc-marker-hl`) and Data
+  Labels now render highlighted/filtered values when an external visual (such as a Store Table) cross-highlights
+  or cross-filters the chart, while preserving all available months.
 - The data mapping groups values by the optional Legend role. Without a Legend field the data view is ungrouped and
   behaves as before.
 - Legend items are checkboxes (`role="checkbox"`, `aria-checked`) instead of toggle buttons; hidden items show an
