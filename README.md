@@ -3,7 +3,7 @@
 A Power BI custom visual featuring multi-series line and clustered column charts with independently configurable
 scales and display ranges.
 
-> **Status: v0.2.2 — pre-release development** (two independent dynamic Legends, complete number formatting, native Drill Down, global/bulk axis visibility, sorting, and cross-highlighting on branch `feature/dynamic-multiselect-legend`). The visual builds, packages and passes its 210-test automated suite.
+> **Status: v0.2.3 — pre-release development** (two independent dynamic Legends, complete number formatting, native Drill Down, global/bulk axis visibility, sorting, and cross-highlighting on branch `feature/dynamic-multiselect-legend`). The visual builds, packages and passes its 216-test automated suite.
 > It has **not yet been validated in Power BI Desktop or the Power BI service.** See [Project status](docs/project-status.md).
 
 ---
@@ -133,7 +133,7 @@ See [docs/development-guide.md](docs/development-guide.md) for project layout, c
 npm test
 ```
 
-210 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
+216 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
 layout, global/bulk/per-series axis visibility and formatting, hierarchical drill-down/expand-all, two independent dynamic legends, number formatting/data labels/dynamic format strings, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
 host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes). Latest results: [docs/test-report.md](docs/test-report.md).
 

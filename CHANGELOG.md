@@ -12,9 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     Line measure, including date hierarchies and active Drill Down levels) while keeping all series, Data Labels,
     Tooltips, category identities, and both independent Legends synchronized.
 - **Global & Bulk Axis Visibility Controls**:
-  - **Global axis visibility** card (`axesVisibility.showAllAxes`, default on): master override that hides all axes
-    (X-axis, all Column Y-axes, all Line Y-axes, titles, labels, lines, ticks) with one click without resetting
-    lower-level settings, and leaves **Gridlines** independent.
+  - **Global axis visibility** card (`axesVisibility.showAllAxes`, default on) with a direct `topLevelToggle` on the
+    card header: hides all axes (X-axis, all Column Y-axes, all Line Y-axes, titles, labels, lines, ticks) with one
+    click without resetting lower-level settings, disables child axis cards with an explanatory message while off, and
+    leaves **Gridlines** independent.
   - Precedence: Global **Show all axes** → Group bulk (**Column axis (Y)** / **Line axis (secondary Y)** / **X-axis**) →
     Individual series **Show value axis**. Persists across hierarchy drill levels and dynamic Legend series.
   - 7 integration tests in `tests/integration/bulkAxisVisibility.test.ts` + browser-harness Scenarios 10a–10c.
