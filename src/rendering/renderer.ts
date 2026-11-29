@@ -290,7 +290,22 @@ export class Renderer {
                 .attr("fill", "none")
                 .attr("stroke", s.settings.color)
                 .attr("stroke-width", w)
-                .attr("stroke-opacity", alpha * (st.selected.size ? 0.6 : 1))
+                .attr("stroke-opacity", alpha * (dim ? 0.35 : st.selected.size ? 0.6 : 1))
+                .attr("stroke-linecap", s.settings.lineStyle === "dotted" ? "round" : "butt")
+                .attr("stroke-linejoin", "round")
+                .attr("stroke-dasharray", dash);
+
+            const hlGeo = dim && s.highlights
+                ? lineGeometry(s, this.domainOf(st, s.key), xBand, plotH, s.highlights)
+                : null;
+            g.selectAll<SVGPathElement, Pt[]>("path.msc-line-hl")
+                .data(hlGeo ? hlGeo.paths : [])
+                .join("path").classed("msc-line-hl", true)
+                .attr("d", p => gen(p))
+                .attr("fill", "none")
+                .attr("stroke", s.settings.color)
+                .attr("stroke-width", w)
+                .attr("stroke-opacity", alpha)
                 .attr("stroke-linecap", s.settings.lineStyle === "dotted" ? "round" : "butt")
                 .attr("stroke-linejoin", "round")
                 .attr("stroke-dasharray", dash);
@@ -306,9 +321,19 @@ export class Renderer {
                 .attr("fill", s.settings.color)
                 .attr("stroke", "#fff").attr("stroke-width", 1)
                 .attr("opacity", d => {
-                    const hlDim = dim && s.highlights && (s.highlights[d.index] === null || s.highlights[d.index] === undefined) ? 0.4 : 1;
+                    const hlDim = dim && s.highlights && (s.highlights[d.index] === null || s.highlights[d.index] === undefined) ? 0.35 : (dim ? 0.35 : 1);
                     return alpha * this.categoryOpacity(st, d.index) * hlDim;
                 });
+
+            const hlMarkers = showMarkers && hlGeo ? hlGeo.points.filter(p => p.position === "inside") : [];
+            g.selectAll<SVGCircleElement, (typeof hlMarkers)[number]>("circle.msc-marker-hl")
+                .data(hlMarkers, d => String(d.index))
+                .join("circle").classed("msc-marker-hl", true)
+                .attr("cx", d => d.x).attr("cy", d => d.y).attr("r", r)
+                .attr("data-index", d => d.index)
+                .attr("fill", s.settings.color)
+                .attr("stroke", "#fff").attr("stroke-width", 1)
+                .attr("opacity", d => alpha * this.categoryOpacity(st, d.index));
 
             if (s.settings.outOfRange === "clip") {
                 for (const p of geo.points) {
@@ -364,27 +389,32 @@ export class Renderer {
             if (s.kind === "column") {
                 if (inner.bandwidth() < 4) continue;
                 for (const b of columnGeometry(s, domain, xBand, inner(s.key) ?? 0, inner.bandwidth(), plotH)) {
-                    const text = f(b.value, b.index);
+                    const hlVal = st.model.hasHighlights && s.highlights ? s.highlights[b.index] : undefined;
+                    if (st.model.hasHighlights && s.highlights && (hlVal === null || hlVal === undefined)) continue;
+                    const displayVal = hlVal !== undefined && hlVal !== null ? hlVal : b.value;
+                    const text = f(displayVal, b.index);
                     const w = measureText(text, fontPx);
-                    const negative = b.value < 0 && yScale(b.value) > yScale(0);
-                    const fitsInside = b.h >= fontPx + 6 && b.w >= Math.min(w, 16);
+                    const barY = b.hl && hlVal !== undefined && hlVal !== null ? b.hl.y : b.y;
+                    const barH = b.hl && hlVal !== undefined && hlVal !== null ? b.hl.h : b.h;
+                    const negative = displayVal < 0 && yScale(displayVal) > yScale(0);
+                    const fitsInside = barH >= fontPx + 6 && b.w >= Math.min(w, 16);
 
                     let ty: number;
                     let inside = false;
                     if (pos === "insideEnd" && fitsInside) {
-                        ty = negative ? b.y + b.h - 4 : b.y + fontPx + 2;
+                        ty = negative ? barY + barH - 4 : barY + fontPx + 2;
                         inside = true;
                     } else if (pos === "insideCenter" && fitsInside) {
-                        ty = b.y + b.h / 2 + fontPx * 0.35;
+                        ty = barY + barH / 2 + fontPx * 0.35;
                         inside = true;
                     } else if (pos === "insideBase" && fitsInside) {
-                        ty = negative ? b.y + fontPx + 2 : b.y + b.h - 4;
+                        ty = negative ? barY + fontPx + 2 : barY + barH - 4;
                         inside = true;
-                    } else if ((pos === "auto" || pos === "outsideEnd") && !negative && b.y < fontPx + 4 && fitsInside) {
-                        ty = b.y + fontPx + 2;
+                    } else if ((pos === "auto" || pos === "outsideEnd") && !negative && barY < fontPx + 4 && fitsInside) {
+                        ty = barY + fontPx + 2;
                         inside = true;
                     } else {
-                        ty = negative ? b.y + b.h + fontPx + 1 : b.y - 4;
+                        ty = negative ? barY + barH + fontPx + 1 : barY - 4;
                     }
 
                     const color = inside && !s.settings.labelColor ? "#FFFFFF" : baseColor;
@@ -394,7 +424,10 @@ export class Renderer {
                     });
                 }
             } else {
-                const geo = lineGeometry(s, domain, xBand, plotH);
+                const geo = lineGeometry(
+                    s, domain, xBand, plotH,
+                    st.model.hasHighlights && s.highlights ? s.highlights : undefined,
+                );
                 const r = s.settings.markerSize / 2;
                 for (const p of geo.points) {
                     if (p.position !== "inside") continue;

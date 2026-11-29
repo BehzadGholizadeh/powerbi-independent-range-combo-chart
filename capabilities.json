@@ -1120,6 +1120,9 @@
     "supportsMultiVisualSelection": true,
     "supportsKeyboardFocus": true,
     "suppressDefaultTitle": false,
+    "sorting": {
+        "default": {}
+    },
     "drilldown": {
         "roles": [
             "category"
