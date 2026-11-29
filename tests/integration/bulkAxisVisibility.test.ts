@@ -132,12 +132,26 @@ describe("Global and Bulk Axis Visibility Controls", () => {
         expect(q("g.msc-axis[data-kind='column']").length).toBe(0);
         expect(q("g.msc-axis[data-kind='line']").length).toBe(1);
 
-        // Formatting model exposes global/bulk cards, never per-month axis settings
+        // Formatting model exposes global/bulk cards with topLevelToggle, never per-month axis settings
         const cards = visual.getFormattingModel().cards as powerbi.visuals.FormattingCard[];
-        expect(cards.some(c => c.uid === "axesVisibilityCard")).toBe(true);
+        const globalCard = cards.find(c => c.uid === "axesVisibilityCard")!;
+        expect(globalCard.topLevelToggle?.control.properties.value).toBe(true);
         const rangeCard = cards.find(c => c.uid === "rangeCard")!;
         const items = (rangeCard.groups[0] as powerbi.visuals.FormattingGroup).container!.containerItems;
         expect(items.some(i => i.displayName.includes("Q1"))).toBe(false);
+
+        // When Global Show All Axes is off, X/Column/Line cards are disabled while Gridlines stays enabled
+        const dvOff = buildHierarchyDataView([{ name: "Year", values: ["2025", "2026"] }], ["Sales"], ["Profit"], [
+            { name: "Dynamic Column", role: "columnValues", byMember: { Sales: [100e6, 125e6] } },
+            { name: "Dynamic Line", role: "lineValues", byMember: { Profit: [10e6, 15e6] } },
+        ], { globalObjects: { axesVisibility: { showAllAxes: false } } });
+        visual.update(updateOptions(dvOff, 1000, 450));
+        const cardsOff = visual.getFormattingModel().cards as powerbi.visuals.FormattingCard[];
+        expect(cardsOff.find(c => c.uid === "axesVisibilityCard")!.topLevelToggle?.control.properties.value).toBe(false);
+        expect(cardsOff.find(c => c.uid === "xCard")!.disabled).toBe(true);
+        expect(cardsOff.find(c => c.uid === "columnAxisCard")!.disabled).toBe(true);
+        expect(cardsOff.find(c => c.uid === "lineAxisCard")!.disabled).toBe(true);
+        expect(cardsOff.find(c => c.uid === "gridCard")!.disabled).toBeUndefined();
     });
 
     it("11 & 12. gridlines remain independently configurable and series retain original positions & scales when axes are hidden", () => {
