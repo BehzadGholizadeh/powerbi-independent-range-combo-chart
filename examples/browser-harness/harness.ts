@@ -211,3 +211,16 @@ mount("9 · Hierarchy Expand All (Year · Quarter) + Two Independent Legends + D
         },
     ),
     [], 1100, 480);
+
+// 10. Global & Bulk Axis Visibility Controls (Show All Axes = off, Show All Column Axes = off, Show All Line Axes = off)
+const m10 = sampleMeasures().slice(0, 4);
+mount("10a · Global Show All Axes = OFF (all axes hidden, gridlines kept on, series scales intact)", m10, MONTHS, 760, 320, {
+    axesVisibility: { showAllAxes: false },
+    gridlines: { show: true },
+});
+mount("10b · Bulk Show All Column Axes = OFF (Line axes remain visible)", m10, MONTHS, 760, 320, {
+    columnAxis: { show: false },
+});
+mount("10c · Bulk Show All Line Axes = OFF (Column axes remain visible)", m10, MONTHS, 760, 320, {
+    lineAxis: { show: false },
+});
