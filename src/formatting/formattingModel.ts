@@ -304,6 +304,10 @@ export function buildFormattingModel(model: ChartModel, scales: Map<string, Reso
         toggle("legend_showControls", "Show All / None buttons", d("legend", "showControls"), g.legend.showControls),
     ], { value: g.legend.show }));
 
+    cards.push(simpleCard("axesVisibilityCard", "Global axis visibility", "axesVisibility", [
+        toggle("axes_showAllAxes", "Show all axes", d("axesVisibility", "showAllAxes"), g.axesVisibility.showAllAxes),
+    ]));
+
     cards.push(groupedCard("xCard", "X-axis", "categoryAxis", [
         ["Values", [
             toggle("x_showLabels", "Labels", d("categoryAxis", "showLabels"), x.showLabels),

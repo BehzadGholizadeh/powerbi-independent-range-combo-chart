@@ -156,6 +156,7 @@ export interface GlobalSettings {
     columnDataLabels: DataLabelSettings<ColumnLabelPosition>;
     lineDataLabels: DataLabelSettings<LineLabelPosition>;
     tooltips: TooltipSettings;
+    axesVisibility: { showAllAxes: boolean };
     general: { showWarnings: boolean };
 }
 

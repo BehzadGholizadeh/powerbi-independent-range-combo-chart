@@ -244,14 +244,19 @@ export function computeLayout(input: LayoutInput): ChartLayout {
     const topY = pad + (settings.legend.position === "top" ? legend.height : 0);
     const bottomReserved = pad + (settings.legend.position === "bottom" ? legend.height : 0) + warnH;
 
-    // Visible value axes: per-series "Show value axis" AND the kind's axis card switch.
-    const visibleSpecs = input.axes.filter(a => axisSettingsFor(settings, a.kind).show);
+    const showAllAxes = settings.axesVisibility.showAllAxes;
+    const effectiveCategoryAxis = showAllAxes ? settings.categoryAxis : { ...settings.categoryAxis, show: false };
+
+    // Visible value axes: global Show All Axes AND kind's bulk axis switch AND per-series "Show value axis".
+    const visibleSpecs = showAllAxes
+        ? input.axes.filter(a => axisSettingsFor(settings, a.kind).show)
+        : [];
     let axisSpecs = visibleSpecs.slice();
     let droppedAxes = 0;
     let axes: AxisLayout[] = [];
     let plotX = pad;
     let plotW = width - 2 * pad;
-    let x = measureXAxis(settings.categoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
+    let x = measureXAxis(effectiveCategoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
     let plotH = Math.max(10, height - topY - bottomReserved - x.height);
 
     // Two passes: axis widths depend on plot height (tick count); plot height depends on the x-axis, whose
@@ -286,7 +291,7 @@ export function computeLayout(input: LayoutInput): ChartLayout {
                 rx += m.width;
             }
         }
-        x = measureXAxis(settings.categoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
+        x = measureXAxis(effectiveCategoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
         plotH = Math.max(10, height - topY - bottomReserved - x.height);
     }
 

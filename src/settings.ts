@@ -187,6 +187,7 @@ export function defaultGlobalSettings(): GlobalSettings {
         columnDataLabels: defaultDataLabels<ColumnLabelPosition>("auto", false),
         lineDataLabels: defaultDataLabels<LineLabelPosition>("auto", true),
         tooltips: defaultTooltips(),
+        axesVisibility: { showAllAxes: true },
         general: { showWarnings: true },
     };
 }
@@ -295,6 +296,9 @@ export function parseGlobalSettings(objects: Objects): GlobalSettings {
         columnDataLabels: parseDataLabels(objects, "columnDataLabels", d.columnDataLabels, COLUMN_LABEL_POSITIONS),
         lineDataLabels: parseDataLabels(objects, "lineDataLabels", d.lineDataLabels, LINE_LABEL_POSITIONS),
         tooltips: parseTooltips(objects),
+        axesVisibility: {
+            showAllAxes: readProp(objects, "axesVisibility", "showAllAxes", d.axesVisibility.showAllAxes),
+        },
         general: {
             showWarnings: readProp(objects, "general", "showWarnings", d.general.showWarnings),
         },
