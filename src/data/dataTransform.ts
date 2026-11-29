@@ -16,7 +16,7 @@ import { ChartModel, SeriesKind, SeriesModel, TooltipExtra } from "./types";
 import { parseGlobalSettings, parseSeriesSettings } from "../settings";
 
 export interface TransformDeps {
-    createCategoryId(category: powerbi.DataViewCategoryColumn | undefined, index: number): powerbi.visuals.ISelectionId;
+    createCategoryId(category: powerbi.DataViewCategoryColumn | powerbi.DataViewCategoryColumn[] | undefined, index: number): powerbi.visuals.ISelectionId;
     /** colorKey: the measure's queryName for traditional series, or `${kind}|${memberLabel}` for dynamic series */
     defaultColor(colorKey: string, kind: SeriesKind, kindIndex: number): string;
     formatCategory(value: powerbi.PrimitiveValue, column: powerbi.DataViewMetadataColumn | undefined): string;
@@ -120,12 +120,13 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
 
     const categories = categorical.categories ?? [];
     const colLegendCat = categories.find(c => c.source.roles?.["columnLegend"]);
-    const catCol = categories.find(c => c.source.roles?.["category"])
-        ?? (!colLegendCat ? categories[0] : undefined);
+    const roleCats = categories.filter(c => c.source.roles?.["category"]);
+    const catCols = roleCats.length ? roleCats : (!colLegendCat && categories[0] ? [categories[0]] : []);
+    const leafCat = catCols.length ? catCols[catCols.length - 1] : undefined;
 
     const valueCols = categorical.values ?? ([] as unknown as powerbi.DataViewValueColumns);
-    const rawRowCount = catCol
-        ? catCol.values.length
+    const rawRowCount = leafCat
+        ? leafCat.values.length
         : colLegendCat
             ? colLegendCat.values.length
             : (valueCols.length > 0 ? valueCols[0].values.length : 0);
@@ -137,6 +138,16 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
     const rowsByX: number[][] = [];
     const xIndexByKey = new Map<string, number>();
 
+    const formatRowLabel = (r: number) =>
+        catCols.length === 0
+            ? ""
+            : catCols.length === 1
+                ? deps.formatCategory(catCols[0].values[r], catCols[0].source)
+                : catCols.map(c => deps.formatCategory(c.values[r], c.source)).join(" · ");
+
+    const rowXKey = (r: number) =>
+        catCols.length === 0 ? "__single" : catCols.map(c => memberId(c.values[r])).join("|");
+
     interface ColCatMember {
         member: LegendMember;
         rowByX: Map<number, number>;
@@ -146,15 +157,15 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
 
     if (colLegendCat) {
         for (let r = 0; r < rawRowCount; r++) {
-            const rawX = catCol ? catCol.values[r] : null;
-            const xKey = catCol ? memberId(rawX) : "__single";
+            const rawX = leafCat ? leafCat.values[r] : null;
+            const xKey = rowXKey(r);
             let xIdx = xIndexByKey.get(xKey);
             if (xIdx === undefined) {
                 xIdx = labels.length;
                 xIndexByKey.set(xKey, xIdx);
                 rawValues.push(rawX);
-                labels.push(catCol ? deps.formatCategory(rawX, catCol.source) : "");
-                identities.push(deps.createCategoryId(catCol, r));
+                labels.push(formatRowLabel(r));
+                identities.push(deps.createCategoryId(catCols.length <= 1 ? catCols[0] : catCols, r));
                 rowsByX.push([]);
             }
             rowsByX[xIdx].push(r);
@@ -180,10 +191,10 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
         }
     } else {
         for (let i = 0; i < rawRowCount; i++) {
-            const raw = catCol ? catCol.values[i] : null;
+            const raw = leafCat ? leafCat.values[i] : null;
             rawValues.push(raw);
-            labels.push(catCol ? deps.formatCategory(raw, catCol.source) : "");
-            identities.push(deps.createCategoryId(catCol, i));
+            labels.push(formatRowLabel(i));
+            identities.push(deps.createCategoryId(catCols.length <= 1 ? catCols[0] : catCols, i));
             rowsByX.push([i]);
         }
     }
@@ -438,7 +449,12 @@ export function transform(dataView: powerbi.DataView | undefined, deps: Transfor
     series.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "column" ? -1 : 1));
 
     return {
-        category: { labels, rawValues, identities, displayName: catCol?.source.displayName ?? "" },
+        category: {
+            labels,
+            rawValues,
+            identities,
+            displayName: catCols.map(c => c.source.displayName).filter(Boolean).join(" / "),
+        },
         series,
         tooltipExtras,
         settings: parseGlobalSettings(dataView.metadata?.objects),

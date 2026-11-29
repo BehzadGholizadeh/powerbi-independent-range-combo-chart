@@ -1111,6 +1111,11 @@
     "supportsMultiVisualSelection": true,
     "supportsKeyboardFocus": true,
     "suppressDefaultTitle": false,
+    "drilldown": {
+        "roles": [
+            "category"
+        ]
+    },
     "tooltips": {
         "supportedTypes": {
             "default": true,

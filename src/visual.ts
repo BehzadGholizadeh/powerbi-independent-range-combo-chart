@@ -89,9 +89,11 @@ export class Visual implements IVisual {
             this.viewport = options.viewport;
             const dataView = options.dataViews?.[0];
             this.model = transform(dataView, {
-                createCategoryId: (cat, i) => {
-                    const b = this.host.createSelectionIdBuilder();
-                    return (cat ? b.withCategory(cat, i) : b).createSelectionId();
+                createCategoryId: (cats, i) => {
+                    let b = this.host.createSelectionIdBuilder();
+                    const list = !cats ? [] : Array.isArray(cats) ? cats : [cats];
+                    for (const c of list) b = b.withCategory(c, i);
+                    return b.createSelectionId();
                 },
                 defaultColor: colorKey => this.host.colorPalette.getColor(colorKey).value,
                 createSeriesId: (values, group) => this.host.createSelectionIdBuilder().withSeries(values, group).createSelectionId(),
