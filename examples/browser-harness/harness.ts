@@ -248,3 +248,17 @@ mount("11b · Sorted by Sales Descending (Apr → Feb → Jan → Mar)",
         { columnLegendName: "Column Legend", lineLegendName: "Line Legend" },
     ),
     [], 950, 420);
+
+// 12a & 12b. Configurable Scale Grouping: Shared by Type & Unified Scale
+const sgMeasures = [
+    { name: "Revenue", role: "columnValues" as const, format: "$#,##0", values: [200, 450, 320, 600] },
+    { name: "Target", role: "columnValues" as const, format: "$#,##0", values: [250, 400, 350, 550] },
+    { name: "Actual Cost", role: "lineValues" as const, format: "$#,##0", values: [180, 390, 300, 500] },
+    { name: "Budget", role: "lineValues" as const, format: "$#,##0", values: [220, 410, 340, 520] },
+];
+mount("12a · Scale Grouping: Shared by Type (Columns share left axis, Lines share right axis)", sgMeasures, ["Q1", "Q2", "Q3", "Q4"], 850, 340, {
+    scaleGrouping: { mode: "sharedByType" },
+});
+mount("12b · Scale Grouping: Unified Scale (Columns & Lines share exact same domain)", sgMeasures, ["Q1", "Q2", "Q3", "Q4"], 850, 340, {
+    scaleGrouping: { mode: "unified" },
+});
