@@ -199,6 +199,9 @@ describe("format pane model", () => {
 
     it("global cards are present", () => {
         const uids = fm.cards.map(c => ("uid" in c ? c.uid : ""));
-        expect(uids).toEqual(expect.arrayContaining(["legendCard", "xCard", "columnAxisCard", "lineAxisCard", "gridCard", "labelsCard", "generalCard"]));
+        expect(uids).toEqual(expect.arrayContaining([
+            "legendCard", "xCard", "columnAxisCard", "lineAxisCard", "gridCard",
+            "columnDataLabelsCard", "lineDataLabelsCard", "tooltipsCard", "generalCard",
+        ]));
     });
 });

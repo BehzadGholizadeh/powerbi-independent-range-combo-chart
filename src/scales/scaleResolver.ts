@@ -1,8 +1,8 @@
 /**
- * Turns per-series range results into final per-series domains (handling optional scale groups)
- * and decides which value axes are drawn on which side. Pure.
+ * Turns per-series range results into final per-series domains (handling Independent, Shared by Type,
+ * Unified, and per-series scale groups) and decides which value axes are drawn on which side. Pure.
  */
-import { RangeResult, SeriesModel, AxisSide, SeriesKind } from "../data/types";
+import { AxisSide, RangeConfig, RangeResult, ScaleGroupingSettings, SeriesKind, SeriesModel } from "../data/types";
 import { computeRange } from "./rangeEngine";
 
 export interface ResolvedScale {
@@ -30,8 +30,65 @@ export interface AxisSpec {
     domain: [number, number];
 }
 
-export function resolveScales(visibleSeries: SeriesModel[], tickHint = 5): Map<string, ResolvedScale> {
+function countOutOfRange(values: ReadonlyArray<number | null>, lo: number, hi: number): { below: number; above: number } {
+    let below = 0;
+    let above = 0;
+    for (const v of values) {
+        if (v === null || !Number.isFinite(v)) continue;
+        if (v < lo) below++;
+        else if (v > hi) above++;
+    }
+    return { below, above };
+}
+
+function assignGroupRange(
+    members: SeriesModel[],
+    cfg: RangeConfig,
+    groupId: number,
+    tickHint: number,
+    out: Map<string, ResolvedScale>,
+): void {
+    if (members.length === 0) return;
+    const pooled: (number | null)[] = [];
+    for (const m of members) {
+        for (const v of m.values) pooled.push(v);
+    }
+    const r = computeRange(pooled, cfg, tickHint);
+    const names = members.map(m => m.name);
+    for (let i = 0; i < members.length; i++) {
+        const m = members[i];
+        const { below, above } = countOutOfRange(m.values, r.min, r.max);
+        out.set(m.key, {
+            key: m.key,
+            domain: [r.min, r.max],
+            // Attach group-level warnings once (on the first member) to avoid duplicate warning banners.
+            range: { ...r, belowCount: below, aboveCount: above, warnings: i === 0 ? r.warnings : [] },
+            scaleGroup: groupId,
+            sharedWith: names,
+        });
+    }
+}
+
+export function resolveScales(
+    visibleSeries: SeriesModel[],
+    tickHint = 5,
+    scaleGrouping?: ScaleGroupingSettings,
+): Map<string, ResolvedScale> {
     const out = new Map<string, ResolvedScale>();
+    const mode = scaleGrouping?.mode ?? "independent";
+
+    if (mode === "sharedByType" && scaleGrouping) {
+        assignGroupRange(visibleSeries.filter(s => s.kind === "column"), scaleGrouping.column, 1, tickHint, out);
+        assignGroupRange(visibleSeries.filter(s => s.kind === "line"), scaleGrouping.line, 2, tickHint, out);
+        return out;
+    }
+
+    if (mode === "unified" && scaleGrouping) {
+        assignGroupRange(visibleSeries, scaleGrouping.unified, 3, tickHint, out);
+        return out;
+    }
+
+    // Independent mode (default): per-series range + optional per-series manual scaleGroup.
     for (const s of visibleSeries) {
         const r = computeRange(s.values, s.settings.range, tickHint);
         out.set(s.key, { key: s.key, domain: [r.min, r.max], range: r, scaleGroup: 0, sharedWith: [s.name] });
@@ -57,14 +114,7 @@ export function resolveScales(visibleSeries: SeriesModel[], tickHint = 5): Map<s
         const names = members.map(m => m.name);
         for (const m of members) {
             const prev = out.get(m.key)!;
-            // recount out-of-range values against the shared domain
-            let below = 0;
-            let above = 0;
-            for (const v of m.values) {
-                if (v === null || !Number.isFinite(v)) continue;
-                if (v < lo) below++;
-                else if (v > hi) above++;
-            }
+            const { below, above } = countOutOfRange(m.values, lo, hi);
             out.set(m.key, {
                 ...prev,
                 domain: [lo, hi],
@@ -78,8 +128,38 @@ export function resolveScales(visibleSeries: SeriesModel[], tickHint = 5): Map<s
 }
 
 /** Axis list in drawing order per side (index 0 = closest to the plot). */
-export function planAxes(visibleSeries: SeriesModel[], scales: Map<string, ResolvedScale>): AxisSpec[] {
+export function planAxes(
+    visibleSeries: SeriesModel[],
+    scales: Map<string, ResolvedScale>,
+    scaleGrouping?: ScaleGroupingSettings,
+): AxisSpec[] {
+    const mode = scaleGrouping?.mode ?? "independent";
     const axes: AxisSpec[] = [];
+
+    if (mode === "sharedByType" || mode === "unified") {
+        // One axis per series kind (Column on left, Line on right) as long as at least one series of that
+        // kind has showAxis enabled. Both kinds share the exact same domain in unified mode.
+        for (const kind of ["column", "line"] as const) {
+            const rep = visibleSeries.find(s => s.kind === kind && s.settings.showAxis);
+            if (!rep) continue;
+            const sc = scales.get(rep.key);
+            if (!sc) continue;
+            const kindNames = visibleSeries.filter(s => s.kind === kind).map(s => s.name);
+            const fallbackTitle = mode === "unified"
+                ? (kind === "column" ? "Column (Unified)" : "Line (Unified)")
+                : kindNames.join(", ");
+            axes.push({
+                seriesKey: rep.key,
+                kind: rep.kind,
+                side: rep.settings.axisPosition,
+                title: rep.settings.axisTitle.trim() || fallbackTitle,
+                color: rep.settings.color,
+                domain: sc.domain,
+            });
+        }
+        return axes;
+    }
+
     const seenGroups = new Set<number>();
     for (const s of visibleSeries) {
         if (!s.settings.showAxis) continue;

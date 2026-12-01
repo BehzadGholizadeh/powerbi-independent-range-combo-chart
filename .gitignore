@@ -22,3 +22,7 @@ examples/browser-harness/harness.html
 # OS
 .DS_Store
 Thumbs.db
+
+
+# Local debugging files (never commit)
+local-debug/

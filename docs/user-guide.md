@@ -17,7 +17,10 @@ organisational visual.
 2. Drag a field to **X-axis (Category)** — e.g. Month, Store or Product.
 3. Drag one or more measures to **Column values** (each becomes a clustered column series).
 4. Drag one or more measures to **Line values** (each becomes a line series).
-5. Optionally drag measures to **Tooltips**.
+5. Optionally drag a field to **Legend (dynamic series)**. Each measure that varies by legend item is drawn once
+   per item, e.g. one SWITCH-based measure × an Indicator field → one series per indicator. See
+   [Dynamic series with the Legend field](dynamic-legend.md).
+6. Optionally drag measures to **Tooltips**.
 
 To try it with synthetic data, load [`examples/sample-data.csv`](../examples/sample-data.csv): Month → X-axis;
 SalesAmount, SalesQuantity → Column values; ProfitMarginPct, AvgBasketValue, CustomerCount → Line values.
@@ -147,10 +150,12 @@ An axis is drawn for a series when **both** are on:
 
 | Goal | How |
 |---|---|
-| Hide all value axes | turn off the *Column axis* and *Line axis* cards |
+| Hide every axis with one click | turn off **Global axis visibility → Show all axes** (restores all lower-level settings when turned back on) |
+| Hide all Column axes (keep Line axes) | turn off the **Column axis (Y)** card switch |
+| Hide all Line axes (keep Column axes) | turn off the **Line axis (secondary Y)** card switch |
 | Keep one axis per kind | leave the cards on, turn *Show value axis* off for the other series |
 | Hide the X-axis | turn off the *X-axis* card |
-| Fully minimalist chart | turn off X-axis, Column axis, Line axis, Gridlines (and Legend if wanted) |
+| Fully minimalist chart | turn off **Show all axes** (and optionally Gridlines and Legend) |
 
 Axes on the same side are stacked outward in field-well order; **Axis position** (left/right) is per series.
 If the visual is too narrow, the outermost visible axes are hidden automatically (the plot keeps ≥ 40 % of the width)
@@ -161,8 +166,21 @@ and the warning line says how many; the series are still drawn and remain in too
 | Group | Options |
 |---|---|
 | Values | Labels on/off, text size, **Use series colors** (on: labels, title and line use each series' colour; off: choose a text colour and line colour), label density (Auto / Low / Medium / High) |
+| Numbers | Format mode (Inherit / Automatic / Custom), Display units (Inherit series / Auto / None / K / M / B / T / Custom), Decimal places (`0–6` or Auto) |
 | Title | Title on/off, title text size. The title **text** is set per series in *Series ranges & axes → Axis title* (empty = series name). |
 | Axis line and ticks | Axis line on/off (+ colour when series colours are off), tick marks on/off |
+
+## Data Labels, Number Formatting & Tooltips
+
+* **Column data labels** & **Line data labels** cards: independent on/off switches, positions (**Column**: Auto, Outside end, Inside end, Inside center, Inside base; **Line**: Auto, Above, Below, Center), text size, colour, bold, optional contrast background pill, format mode, display units, and decimal precision. Dense labels use automatic collision detection to stay readable.
+* **Tooltips** card: on/off switch, format mode, display units (defaults to **None** so full values are shown), and decimal precision.
+* **Dynamic Format Strings**: measures with Power BI Dynamic Format Strings (including `SWITCH` measures split by **Column legend** or **Line legend**) preserve each category's own currency, percentage, or numeric format across data labels, axes, and tooltips.
+
+## Hierarchical Drill Down & Drill Up
+
+* Drag a hierarchy or multiple fields (e.g., `Year → Quarter → Month → Day`, `Region → City → Store`, or `Category → Subcategory → Product`) into **X-axis (Category)**.
+* Use Power BI's native visual header buttons (**Drill Up**, **Turn on Drill Down**, **Go to Next Level**, **Expand All Down One Level**) or the right-click context menu.
+* Drilling updates both Column and Line series together while preserving **Column legend** / **Line legend** visibility states, independent scales, manual min/max ranges, Data Labels, and Tooltips.
 
 ### X-axis formatting
 
@@ -198,11 +216,12 @@ An axis always shows exactly the display range of its series. Set the minimum/ma
 | Ctrl/Shift + click | add/remove categories from the selection |
 | Click empty area / Esc | clear selection |
 | Right-click | Power BI context menu (drill through, include/exclude, …) |
-| Click a legend item | hides/shows that series for this session (struck-through in the legend); remaining series re-cluster |
-| Keyboard | Tab to the chart, ← → / Home / End to move between categories, Enter/Space to select, Esc to clear; legend items are Tab-focusable, Enter toggles |
+| Click a legend item (checkbox) | hides/shows **that** series only for this session; other items keep their state (no Ctrl needed); remaining series re-cluster |
+| **All** / **None** in the legend | show every series (also resets the legend) / hide every series |
+| Keyboard | Tab to the chart, ← → / Home / End to move between categories, Enter/Space to select, Esc to clear; legend items are Tab-focusable, Enter or Space toggles |
 
 **Show** in the Series card hides a series permanently (saved with the report, removed from the legend).
-The legend click is a temporary, per-viewer toggle.
+The legend click is a temporary, per-viewer toggle. It does not filter other visuals or change report filters.
 
 When another visual cross-highlights this one, columns show the highlighted part in full colour over a faded
 full bar; line markers without a highlighted value are dimmed.

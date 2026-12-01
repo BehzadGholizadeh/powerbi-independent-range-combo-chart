@@ -12,23 +12,38 @@ import { measureText, ptToPx, truncate } from "../utils/textMeasure";
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
-export interface LegendItem { key: string; name: string; kind: SeriesKind; color: string; hidden: boolean }
+/**
+ * A legend entry. kind "control" is one of the All / None buttons (keys LEGEND_ALL / LEGEND_NONE).
+ * hidden = the series is switched off locally (checkbox cleared); it is not a Power BI filter.
+ */
+export interface LegendItem { key: string; name: string; kind: SeriesKind | "control"; color: string; hidden: boolean }
 export interface LegendItemLayout extends LegendItem { x: number; y: number; w: number; label: string }
 export interface LegendLayout { items: LegendItemLayout[]; height: number; rowHeight: number }
+export interface LegendPanelInput { kind: SeriesKind; title: string; items: LegendItem[] }
+export interface LegendPanelLayout extends LegendLayout { kind: SeriesKind; title: string; y: number; titleWidth: number }
 
 export const LEGEND_SWATCH = 14;
+/** checkbox square drawn before each series swatch */
+export const LEGEND_CHECK = 11;
+export const LEGEND_COL_ALL = "__legend_col_all";
+export const LEGEND_COL_NONE = "__legend_col_none";
+export const LEGEND_LINE_ALL = "__legend_line_all";
+export const LEGEND_LINE_NONE = "__legend_line_none";
+/** x where a series item's text starts */
+export const LEGEND_TEXT_X = LEGEND_CHECK + 4 + LEGEND_SWATCH + 5;
 const LEGEND_GAP = 14;
 const LEGEND_MAX_ROWS = 3;
+const LEGEND_PANEL_GAP = 4;
 
-export function layoutLegend(items: LegendItem[], width: number, fontPx: number): LegendLayout {
+export function layoutLegend(items: LegendItem[], width: number, fontPx: number, startX = 0): LegendLayout {
     const rowHeight = Math.ceil(fontPx + 8);
     const out: LegendItemLayout[] = [];
-    let x = 0;
+    let x = startX;
     let row = 0;
     const maxLabel = Math.max(40, width * 0.5);
     for (const it of items) {
         const label = truncate(it.name, maxLabel, fontPx);
-        const w = LEGEND_SWATCH + 5 + measureText(label, fontPx);
+        const w = it.kind === "control" ? measureText(label, fontPx) + 10 : LEGEND_TEXT_X + measureText(label, fontPx);
         if (x > 0 && x + w > width) {
             row++;
             x = 0;
@@ -38,6 +53,32 @@ export function layoutLegend(items: LegendItem[], width: number, fontPx: number)
         x += w + LEGEND_GAP;
     }
     return { items: out, height: out.length ? (row + 1) * rowHeight + 4 : 0, rowHeight };
+}
+
+export function layoutLegendPanels(
+    panels: LegendPanelInput[],
+    width: number,
+    fontPx: number,
+): { panels: LegendPanelLayout[]; height: number; rowHeight: number; items: LegendItemLayout[] } {
+    const out: LegendPanelLayout[] = [];
+    let y = 0;
+    let rowHeight = Math.ceil(fontPx + 8);
+    for (const p of panels) {
+        if (!p.items.length) continue;
+        const titleWidth = p.title ? measureText(p.title, fontPx) + 10 : 0;
+        const l = layoutLegend(p.items, width, fontPx, titleWidth);
+        if (!l.items.length) continue;
+        if (out.length > 0) y += LEGEND_PANEL_GAP;
+        out.push({ ...l, kind: p.kind, title: p.title, y, titleWidth });
+        y += l.height;
+        rowHeight = l.rowHeight;
+    }
+    return {
+        panels: out,
+        height: y,
+        rowHeight,
+        items: out.flatMap(p => p.items),
+    };
 }
 
 export interface AxisLayout {
@@ -75,7 +116,7 @@ export interface GridLayout {
 export interface ChartLayout {
     width: number;
     height: number;
-    legend: LegendLayout & { y: number };
+    legend: { panels: LegendPanelLayout[]; items: LegendItemLayout[]; height: number; rowHeight: number; y: number };
     plot: Rect;
     axes: AxisLayout[];
     droppedAxes: number;
@@ -89,7 +130,8 @@ export interface LayoutInput {
     width: number;
     height: number;
     settings: GlobalSettings;
-    legendItems: LegendItem[];
+    legendItems?: LegendItem[];
+    legendPanels?: LegendPanelInput[];
     categoryLabels: string[];
     /** shown as X-axis title when no title text is set */
     categoryName?: string;
@@ -118,7 +160,7 @@ export function axisSettingsFor(settings: GlobalSettings, kind: SeriesKind): Val
 function measureAxis(spec: AxisSpec, s: SeriesModel, plotHeight: number, a: ValueAxisSettings, locale?: string) {
     const ticks = scaleLinear().domain(spec.domain).ticks(tickCountFor(plotHeight, a.density));
     const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : Math.abs(spec.domain[1] - spec.domain[0]);
-    const format = axisTickFormatter(s, spec.domain, step, locale);
+    const format = axisTickFormatter(s, spec.domain, step, locale, a);
     const fontPx = ptToPx(a.fontSize);
     let maxW = 0;
     if (a.showLabels) for (const t of ticks) maxW = Math.max(maxW, measureText(format(t), fontPx));
@@ -188,9 +230,13 @@ export function computeLayout(input: LayoutInput): ChartLayout {
     const legendFont = ptToPx(settings.legend.fontSize);
     const pad = 4;
 
-    const legend = settings.legend.show && input.legendItems.length
-        ? layoutLegend(input.legendItems, Math.max(0, width - 2 * pad), legendFont)
-        : { items: [], height: 0, rowHeight: 0 };
+    const legendWidth = Math.max(0, width - 2 * pad);
+    const panelInputs: LegendPanelInput[] = input.legendPanels
+        ? input.legendPanels
+        : (input.legendItems?.length ? [{ kind: "column", title: "", items: input.legendItems }] : []);
+    const legend = settings.legend.show && panelInputs.some(p => p.items.length > 0)
+        ? layoutLegendPanels(panelInputs, legendWidth, legendFont)
+        : { panels: [], items: [], height: 0, rowHeight: 0 };
 
     const warnFont = ptToPx(9);
     const warnH = input.hasWarnings ? Math.ceil(warnFont + 6) : 0;
@@ -198,14 +244,19 @@ export function computeLayout(input: LayoutInput): ChartLayout {
     const topY = pad + (settings.legend.position === "top" ? legend.height : 0);
     const bottomReserved = pad + (settings.legend.position === "bottom" ? legend.height : 0) + warnH;
 
-    // Visible value axes: per-series "Show value axis" AND the kind's axis card switch.
-    const visibleSpecs = input.axes.filter(a => axisSettingsFor(settings, a.kind).show);
+    const showAllAxes = settings.axesVisibility.showAllAxes;
+    const effectiveCategoryAxis = showAllAxes ? settings.categoryAxis : { ...settings.categoryAxis, show: false };
+
+    // Visible value axes: global Show All Axes AND kind's bulk axis switch AND per-series "Show value axis".
+    const visibleSpecs = showAllAxes
+        ? input.axes.filter(a => axisSettingsFor(settings, a.kind).show)
+        : [];
     let axisSpecs = visibleSpecs.slice();
     let droppedAxes = 0;
     let axes: AxisLayout[] = [];
     let plotX = pad;
     let plotW = width - 2 * pad;
-    let x = measureXAxis(settings.categoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
+    let x = measureXAxis(effectiveCategoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
     let plotH = Math.max(10, height - topY - bottomReserved - x.height);
 
     // Two passes: axis widths depend on plot height (tick count); plot height depends on the x-axis, whose
@@ -240,7 +291,7 @@ export function computeLayout(input: LayoutInput): ChartLayout {
                 rx += m.width;
             }
         }
-        x = measureXAxis(settings.categoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
+        x = measureXAxis(effectiveCategoryAxis, input.categoryLabels, plotW, height, input.categoryName ?? "");
         plotH = Math.max(10, height - topY - bottomReserved - x.height);
     }
 

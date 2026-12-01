@@ -16,7 +16,9 @@ Last checked for v0.1.0: five series with magnitudes from 10¹ to 10⁸ each use
 clipping indicators; negative columns and blanks; percent axis ticks; a 340×240 tile dropping outer axes; tooltip and
 selection dimming. Axis controls (feature/axis-controls): a chart with every axis, gridline and the legend hidden keeps
 all series on their own scales; a chart with neutral axis colours, a per-series axis title, vertical X labels, an X-axis
-title and dashed gridlines renders as configured.
+title and dashed gridlines renders as configured. Dynamic legend (feature/dynamic-multiselect-legend, scenario 7): one
+"Dynamic Column" and one "Dynamic Line" measure split by Indicator render as two column and two line series, each
+on its own axis; unchecking two legend items hides exactly those two while the remaining series keep their scales.
 
 ## Power BI Desktop validation checklist
 
@@ -43,3 +45,21 @@ Line values). Record Desktop version, date and result for each item.
 | 15 | Rendering performance with ~1,000+ categories | not run |
 | 16 | Column axis / Line axis / X-axis / Gridlines cards: each switch and option changes only the visible axis elements; series positions unchanged | not run |
 | 17 | All axes, gridlines and legend off: minimalist chart renders correctly | not run |
+
+### Dynamic multi-select Legend (#11)
+
+Setup: create the `Metric Selector` table and the `Dynamic Column` / `Dynamic Line` / `Dynamic Metric` measures from
+[dynamic-legend.md](dynamic-legend.md) over `examples/sample-data.csv` (e.g. `"Sales" → SUM(SalesAmount)`,
+`"Quantity" → SUM(SalesQuantity)`, `"Margin" → AVERAGE(ProfitMarginPct)`, `"Average Basket" → AVERAGE(AvgBasketValue)`).
+
+| # | Check | Result |
+|---|---|---|
+| 18 | Dynamic Line: `[Dynamic Metric]` in Line values + Indicator in Legend → one line per indicator (2 and 5 items) | not run |
+| 19 | Dynamic Column: `[Dynamic Metric]` in Column values + Legend → one clustered column per indicator | not run |
+| 20 | Dynamic Line and Column together (`[Dynamic Column]` + `[Dynamic Line]`) → BLANK() indicators are not drawn in the other well | not run |
+| 21 | Regular measure next to a dynamic one (e.g. SalesAmount in Column values) is drawn once | not run |
+| 22 | Series / Series ranges & axes cards list one entry per indicator; a colour and a manual range set on one indicator apply to that indicator only | not run |
+| 23 | Per-indicator settings persist after save/reopen and after re-ordering / adding / removing indicators (slicer or filter on Indicator) | not run |
+| 24 | Legend checkboxes: several items toggled independently without Ctrl; All / None; other visuals are **not** filtered | not run |
+| 25 | Hiding one indicator leaves the other series' scales unchanged | not run |
+| 26 | Axis cards (column/line/X/gridlines) work with dynamic series; all axes hidden keeps series rendering | not run |

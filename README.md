@@ -3,7 +3,7 @@
 A Power BI custom visual featuring multi-series line and clustered column charts with independently configurable
 scales and display ranges.
 
-> **Status: v0.1.0 — functional pre-release.** The visual builds, packages and passes its automated test suite.
+> **Status: v0.2.4 — pre-release development** (two independent dynamic Legends, complete number formatting, native Drill Down, global/bulk axis visibility, sorting, cross-highlighting, and configurable Scale Grouping on branch `feature/dynamic-multiselect-legend`). The visual builds, packages and passes its 224-test automated suite.
 > It has **not yet been validated in Power BI Desktop or the Power BI service.** See [Project status](docs/project-status.md).
 
 ---
@@ -42,7 +42,9 @@ Status legend: ✅ implemented and covered by automated tests · 🔲 planned.
 
 | Area | Feature | Status |
 |---|---|---|
-| Data | X-axis category, multiple measures in *Column values*, multiple measures in *Line values*, extra *Tooltips* measures | ✅ |
+| Data | X-axis category (with native **Drill Down / Drill Up / Expand All** hierarchy support), multiple measures in *Column values*, multiple measures in *Line values*, independent *Column legend* & *Line legend* roles, extra *Tooltips* measures | ✅ (Desktop validation pending) |
+| Formatting | Separate *Column data labels* & *Line data labels* (positions, bold, background, collision detection), *Dynamic Format Strings*, Display Units, Decimal Precision, *Tooltips* card, Axis number formatting | ✅ |
+| Data | **Two independent Legends (`Column legend` & `Line legend`)**: separate `SWITCH` measures + independent selector tables → independent Column and Line series with two separate multi-select Legend panels — [guide](docs/dynamic-legend.md) | ✅ (Desktop validation pending) |
 | Data | Null / blank / missing values (no bar, line gap or optional connect) | ✅ |
 | Data | Negative and zero values | ✅ |
 | Scales | Independent scale per series | ✅ |
@@ -59,7 +61,7 @@ Status legend: ✅ implemented and covered by automated tests · 🔲 planned.
 | Interaction | Shared per-category tooltip with real (unscaled) values and out-of-range notes | ✅ |
 | Interaction | Category selection, Ctrl/Shift multi-select, cross-filtering, context menu, bookmarks sync | ✅ |
 | Interaction | Cross-highlighting from other visuals | ✅ |
-| Interaction | Legend click to hide/show a series (session-level) | ✅ |
+| Interaction | Multi-select checkbox legend: click toggles one series (no Ctrl), **All** / **None** buttons; local visibility only, never filters other visuals | ✅ |
 | Interaction | Keyboard navigation (arrows, Enter, Esc), legend items focusable | ✅ |
 | Platform | Report theme colours, high-contrast mode, interactions disabled on dashboard tiles | ✅ |
 | Platform | Localization of visual text | 🔲 |
@@ -73,8 +75,8 @@ Format pane cards:
 |---|---|
 | **Series** | per series: show, colour, transparency, line width/style, markers, blank handling, data labels, display units, decimals |
 | **Series ranges & axes** | per series: range mode, minimum, maximum, include zero, padding, nice rounding, out-of-range behaviour, scale group, show value axis, axis position |
-| **X-axis**, **Column axis (Y)**, **Line axis (secondary Y)**, **Gridlines** | standard-style axis visibility and formatting |
-| **Legend**, **Data label text**, **Range warnings** | global settings |
+| **Global axis visibility**, **X-axis**, **Column axis (Y)**, **Line axis (secondary Y)**, **Gridlines** | master *Show all axes* override, bulk Column/Line axis visibility, X-axis, and independent gridlines |
+| **Legend**, **Column data labels**, **Line data labels**, **Tooltips**, **Range warnings** | two independent legend controls, separate data label cards, tooltip & warning settings |
 
 Details: [User guide](docs/user-guide.md).
 
@@ -131,8 +133,8 @@ See [docs/development-guide.md](docs/development-guide.md) for project layout, c
 npm test
 ```
 
-137 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
-layout, axis visibility/formatting, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
+224 automated tests cover the range engine (independently of rendering), scale resolution, data mapping, geometry,
+layout, global/bulk/per-series axis visibility and formatting, hierarchical drill-down/expand-all, two independent dynamic legends, number formatting/data labels/dynamic format strings, tooltips, the Format pane model and the full visual rendered in jsdom with a fake
 host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes). Latest results: [docs/test-report.md](docs/test-report.md).
 
 `examples/sample-data.csv` contains synthetic data for manual testing in Power BI Desktop.
@@ -141,7 +143,7 @@ host (selection, highlighting, legend toggling, keyboard, resizing, hidden axes)
 
 Summary — full list in [docs/known-limitations.md](docs/known-limitations.md):
 
-* No legend/series-grouping field (one series per measure).
+* When both **Column legend** and **Line legend** are active simultaneously, `Column legend × Category` is capped at 5,000 rows and `Line legend` at 60 items; see [dynamic-legend.md](docs/dynamic-legend.md#known-limitations).
 * Legend-click visibility is per session; use the *Show* setting to hide a series permanently.
 * Categorical X-axis only (no continuous time axis), up to 5,000 categories.
 * Zero lines of different series are not aligned automatically.
@@ -149,8 +151,9 @@ Summary — full list in [docs/known-limitations.md](docs/known-limitations.md):
 
 ## Screenshots
 
-Screenshots from Power BI Desktop will be added after Desktop validation (Phase 6). All screenshots will use
-synthetic data.
+Browser-harness preview using synthetic data (showing two independent Legend panels, independent Y-axes, Column & Line Data Labels, Dynamic Format Strings, and a formatted hover tooltip). Power BI Desktop screenshots will be added after Phase 6 Desktop validation.
+
+![Independent Range Combo Chart preview](docs/images/combo-chart-preview.png)
 
 ## Roadmap
 
@@ -164,6 +167,7 @@ Tracked as GitHub milestones and issues:
 | 3 | Independent range engine | implemented, automated tests pass, Desktop validation pending |
 | 4 | Formatting and configuration UI (incl. standard axis controls) | implemented, automated tests pass, Desktop validation pending |
 | 5 | Interactions and tooltips | implemented, automated tests pass, Desktop validation pending |
+| 4b | Dynamic multi-select Legend (#11) | implemented on `feature/dynamic-multiselect-legend`, automated tests pass, Desktop validation pending |
 | 6 | Testing and validation | automated suite in place; Desktop validation not started |
 | 7 | Packaging and release | packaging works; no release yet |
 

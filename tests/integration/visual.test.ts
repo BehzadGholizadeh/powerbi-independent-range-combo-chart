@@ -48,7 +48,7 @@ describe("rendering scenarios", () => {
         expect(q("path.msc-line").length).toBe(1);
         expect(q("circle.msc-marker").length).toBe(12);
         expect(q("g.msc-axis").length).toBe(2);
-        expect(q("g.msc-legend-item").length).toBe(2);
+        expect(q("g.msc-legend-item:not(.msc-legend-control)").length).toBe(2);
         expect(fake.raw.eventService.renderingFinished).toHaveBeenCalled();
     });
 
@@ -170,7 +170,7 @@ describe("visibility", () => {
         const item = element.querySelector(`g.msc-legend-item[data-key="${key}"]`)!;
         item.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         expect(q(`g.msc-line-series[data-key="${key}"]`).length).toBe(0);
-        expect(element.querySelector(`g.msc-legend-item[data-key="${key}"]`)!.getAttribute("opacity")).toBe("0.4");
+        expect(element.querySelector(`g.msc-legend-item[data-key="${key}"]`)!.getAttribute("opacity")).toBe("0.55");
         // others unaffected
         expect(q("g.msc-line-series").length).toBe(2);
         element.querySelector(`g.msc-legend-item[data-key="${key}"]`)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -294,10 +294,10 @@ describe("keyboard and host capabilities", () => {
 
     it("legend items are focusable buttons toggled with Enter", () => {
         render(sampleMeasures());
-        const item = element.querySelector("g.msc-legend-item")!;
+        const item = element.querySelector("g.msc-legend-item:not(.msc-legend-control)")!;
         expect(item.getAttribute("tabindex")).toBe("0");
         item.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-        expect(element.querySelector("g.msc-legend-item")!.getAttribute("aria-pressed")).toBe("false");
+        expect(element.querySelector("g.msc-legend-item:not(.msc-legend-control)")!.getAttribute("aria-checked")).toBe("false");
     });
 
     it("no selection or legend toggling when the host disallows interactions (dashboard tiles)", async () => {
@@ -323,7 +323,7 @@ describe("misc", () => {
     it("data labels are drawn per series when enabled", () => {
         render([
             { name: "S", role: "columnValues", format: "#,0", values: [1000, 2000], objects: seriesObjects({ showLabels: true, displayUnits: "1" }) },
-            { name: "L", role: "lineValues", values: [1, 2] },
+            { name: "L", role: "lineValues", values: [1, 2], objects: seriesObjects({ showLabels: false }) },
         ], ["A", "B"]);
         const labels = q("text.msc-label");
         expect(labels.map(l => l.textContent)).toEqual(["1,000", "2,000"]);

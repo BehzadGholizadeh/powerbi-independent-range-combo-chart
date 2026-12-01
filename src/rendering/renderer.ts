@@ -5,9 +5,9 @@
 import { select, Selection } from "d3-selection";
 import { line as d3line } from "d3-shape";
 import { scaleBand } from "d3-scale";
-import { ChartModel, SeriesModel } from "../data/types";
+import { ChartModel, SeriesKind, SeriesModel } from "../data/types";
 import { ResolvedScale } from "../scales/scaleResolver";
-import { axisSettingsFor, ChartLayout, categoryIndexAt, LEGEND_SWATCH } from "./layout";
+import { axisSettingsFor, ChartLayout, categoryIndexAt, LEGEND_CHECK, LEGEND_SWATCH, LEGEND_TEXT_X, LegendPanelLayout } from "./layout";
 import { columnGeometry, labelStep, lineGeometry, Pt, seriesScale } from "./geometry";
 import { NumberFormatter } from "../utils/format";
 import { FONT_FAMILY, measureText, ptToPx, truncate } from "../utils/textMeasure";
@@ -17,7 +17,6 @@ export interface RenderState {
     visible: SeriesModel[];
     scales: Map<string, ResolvedScale>;
     layout: ChartLayout;
-    legendHidden: Set<string>;
     selected: Set<number>;
     warnings: string[];
     formatters: Map<string, NumberFormatter>;
@@ -25,7 +24,7 @@ export interface RenderState {
 }
 
 export interface RenderCallbacks {
-    onLegendClick(key: string): void;
+    onLegendClick(key: string, kind: SeriesKind): void;
     onCategoryClick(index: number, multiSelect: boolean): void;
     onBackgroundClick(): void;
     onHover(index: number, e: MouseEvent): void;
@@ -291,7 +290,22 @@ export class Renderer {
                 .attr("fill", "none")
                 .attr("stroke", s.settings.color)
                 .attr("stroke-width", w)
-                .attr("stroke-opacity", alpha * (st.selected.size ? 0.6 : 1))
+                .attr("stroke-opacity", alpha * (dim ? 0.35 : st.selected.size ? 0.6 : 1))
+                .attr("stroke-linecap", s.settings.lineStyle === "dotted" ? "round" : "butt")
+                .attr("stroke-linejoin", "round")
+                .attr("stroke-dasharray", dash);
+
+            const hlGeo = dim && s.highlights
+                ? lineGeometry(s, this.domainOf(st, s.key), xBand, plotH, s.highlights)
+                : null;
+            g.selectAll<SVGPathElement, Pt[]>("path.msc-line-hl")
+                .data(hlGeo ? hlGeo.paths : [])
+                .join("path").classed("msc-line-hl", true)
+                .attr("d", p => gen(p))
+                .attr("fill", "none")
+                .attr("stroke", s.settings.color)
+                .attr("stroke-width", w)
+                .attr("stroke-opacity", alpha)
                 .attr("stroke-linecap", s.settings.lineStyle === "dotted" ? "round" : "butt")
                 .attr("stroke-linejoin", "round")
                 .attr("stroke-dasharray", dash);
@@ -307,9 +321,19 @@ export class Renderer {
                 .attr("fill", s.settings.color)
                 .attr("stroke", "#fff").attr("stroke-width", 1)
                 .attr("opacity", d => {
-                    const hlDim = dim && s.highlights && (s.highlights[d.index] === null || s.highlights[d.index] === undefined) ? 0.4 : 1;
+                    const hlDim = dim && s.highlights && (s.highlights[d.index] === null || s.highlights[d.index] === undefined) ? 0.35 : (dim ? 0.35 : 1);
                     return alpha * this.categoryOpacity(st, d.index) * hlDim;
                 });
+
+            const hlMarkers = showMarkers && hlGeo ? hlGeo.points.filter(p => p.position === "inside") : [];
+            g.selectAll<SVGCircleElement, (typeof hlMarkers)[number]>("circle.msc-marker-hl")
+                .data(hlMarkers, d => String(d.index))
+                .join("circle").classed("msc-marker-hl", true)
+                .attr("cx", d => d.x).attr("cy", d => d.y).attr("r", r)
+                .attr("data-index", d => d.index)
+                .attr("fill", s.settings.color)
+                .attr("stroke", "#fff").attr("stroke-width", 1)
+                .attr("opacity", d => alpha * this.categoryOpacity(st, d.index));
 
             if (s.settings.outOfRange === "clip") {
                 for (const p of geo.points) {
@@ -321,50 +345,141 @@ export class Renderer {
     }
 
     private renderLabels(st: RenderState): void {
-        const fontPx = ptToPx(st.model.settings.dataLabels.fontSize);
+        const plotW = st.layout.plot.w;
         const plotH = st.layout.plot.h;
         const xBand = st.layout.xBand;
-        type L = { key: string; x: number; y: number; text: string };
-        const all: L[] = [];
+        type PlacedBox = { x1: number; y1: number; x2: number; y2: number };
+        type LabelItem = {
+            key: string; kind: SeriesKind; x: number; y: number; text: string;
+            fontPx: number; color: string; bold: boolean; showBg: boolean; bgColor: string; w: number;
+        };
+        const placed: PlacedBox[] = [];
+        const all: LabelItem[] = [];
         const cols = this.columnSeries(st);
         const inner = scaleBand<string>().domain(cols.map(c => c.key)).range([0, xBand.bandwidth()])
             .paddingInner(cols.length > 1 ? 0.08 : 0);
 
+        const overlaps = (b: PlacedBox) =>
+            placed.some(p => !(b.x2 + 2 < p.x1 || b.x1 - 2 > p.x2 || b.y2 + 1 < p.y1 || b.y1 - 1 > p.y2));
+
+        const tryPlace = (item: LabelItem): boolean => {
+            const halfW = item.w / 2;
+            const x = Math.min(Math.max(halfW + 1, item.x), Math.max(halfW + 1, plotW - halfW - 1));
+            const y = Math.min(plotH - 2, Math.max(item.fontPx, item.y));
+            const box: PlacedBox = { x1: x - halfW, y1: y - item.fontPx, x2: x + halfW, y2: y + 2 };
+            if (overlaps(box)) return false;
+            placed.push(box);
+            all.push({ ...item, x, y });
+            return true;
+        };
+
         for (const s of st.visible) {
-            if (!s.settings.showLabels) continue;
+            const dl = s.kind === "column" ? st.model.settings.columnDataLabels : st.model.settings.lineDataLabels;
+            const show = s.settings.showLabels !== null ? s.settings.showLabels : dl.show;
+            if (!show) continue;
+
+            const fontSizePt = s.settings.labelFontSize > 0 ? s.settings.labelFontSize : dl.fontSize;
+            const fontPx = ptToPx(fontSizePt);
+            const baseColor = s.settings.labelColor || dl.color;
+            const pos = s.settings.labelPosition !== "auto" ? s.settings.labelPosition : dl.position;
             const f = st.formatters.get(s.key)!;
             const domain = this.domainOf(st, s.key);
-            const y = seriesScale(domain, plotH);
-            let maxW = 0;
-            for (const v of s.values) if (v !== null) maxW = Math.max(maxW, measureText(f(v), fontPx));
+            const yScale = seriesScale(domain, plotH);
+
             if (s.kind === "column") {
-                const band = xBand.step();
-                const step = inner.bandwidth() >= 4 ? labelStep(maxW, band) : Number.MAX_SAFE_INTEGER;
+                if (inner.bandwidth() < 4) continue;
                 for (const b of columnGeometry(s, domain, xBand, inner(s.key) ?? 0, inner.bandwidth(), plotH)) {
-                    if (b.index % step !== 0) continue;
-                    const negative = b.value < 0 && y(b.value) > y(0);
-                    const ty = negative ? b.y + b.h + fontPx + 1 : b.y - 3;
-                    all.push({ key: s.key, x: b.x + b.w / 2, y: Math.min(plotH - 2, Math.max(fontPx, ty)), text: f(b.value) });
+                    const hlVal = st.model.hasHighlights && s.highlights ? s.highlights[b.index] : undefined;
+                    if (st.model.hasHighlights && s.highlights && (hlVal === null || hlVal === undefined)) continue;
+                    const displayVal = hlVal !== undefined && hlVal !== null ? hlVal : b.value;
+                    const text = f(displayVal, b.index);
+                    const w = measureText(text, fontPx);
+                    const barY = b.hl && hlVal !== undefined && hlVal !== null ? b.hl.y : b.y;
+                    const barH = b.hl && hlVal !== undefined && hlVal !== null ? b.hl.h : b.h;
+                    const negative = displayVal < 0 && yScale(displayVal) > yScale(0);
+                    const fitsInside = barH >= fontPx + 6 && b.w >= Math.min(w, 16);
+
+                    let ty: number;
+                    let inside = false;
+                    if (pos === "insideEnd" && fitsInside) {
+                        ty = negative ? barY + barH - 4 : barY + fontPx + 2;
+                        inside = true;
+                    } else if (pos === "insideCenter" && fitsInside) {
+                        ty = barY + barH / 2 + fontPx * 0.35;
+                        inside = true;
+                    } else if (pos === "insideBase" && fitsInside) {
+                        ty = negative ? barY + fontPx + 2 : barY + barH - 4;
+                        inside = true;
+                    } else if ((pos === "auto" || pos === "outsideEnd") && !negative && barY < fontPx + 4 && fitsInside) {
+                        ty = barY + fontPx + 2;
+                        inside = true;
+                    } else {
+                        ty = negative ? barY + barH + fontPx + 1 : barY - 4;
+                    }
+
+                    const color = inside && !s.settings.labelColor ? "#FFFFFF" : baseColor;
+                    tryPlace({
+                        key: s.key, kind: s.kind, x: b.x + b.w / 2, y: ty, text, fontPx,
+                        color, bold: dl.bold, showBg: inside ? false : dl.showBackground, bgColor: dl.backgroundColor, w,
+                    });
                 }
             } else {
-                const step = labelStep(maxW, xBand.step());
-                const geo = lineGeometry(s, domain, xBand, plotH);
+                const geo = lineGeometry(
+                    s, domain, xBand, plotH,
+                    st.model.hasHighlights && s.highlights ? s.highlights : undefined,
+                );
+                const r = s.settings.markerSize / 2;
                 for (const p of geo.points) {
-                    if (p.index % step !== 0 || p.position !== "inside") continue;
-                    const ty = p.y - s.settings.markerSize / 2 - 4;
-                    all.push({ key: s.key, x: p.x, y: Math.min(plotH - 2, Math.max(fontPx, ty)), text: f(p.value) });
+                    if (p.position !== "inside") continue;
+                    const text = f(p.value, p.index);
+                    const w = measureText(text, fontPx);
+                    const yAbove = p.y - r - 5;
+                    const yBelow = p.y + r + fontPx + 2;
+                    const yCenter = p.y + fontPx * 0.35;
+
+                    const itemBase = {
+                        key: s.key, kind: s.kind, x: p.x, text, fontPx,
+                        color: baseColor, bold: dl.bold, showBg: dl.showBackground, bgColor: dl.backgroundColor, w,
+                    };
+                    if (pos === "below") tryPlace({ ...itemBase, y: yBelow });
+                    else if (pos === "center") tryPlace({ ...itemBase, y: yCenter });
+                    else if (pos === "above") tryPlace({ ...itemBase, y: yAbove });
+                    else {
+                        // auto: prefer above unless near top edge or colliding, then try below
+                        const preferBelow = yAbove < fontPx;
+                        if (!tryPlace({ ...itemBase, y: preferBelow ? yBelow : yAbove })) {
+                            tryPlace({ ...itemBase, y: preferBelow ? yAbove : yBelow });
+                        }
+                    }
                 }
             }
         }
-        this.labels.selectAll<SVGTextElement, L>("text")
+
+        const bgItems = all.filter(d => d.showBg);
+        this.labels.selectAll<SVGRectElement, LabelItem>("rect.msc-label-bg")
+            .data(bgItems)
+            .join("rect").classed("msc-label-bg", true)
+            .attr("x", d => d.x - d.w / 2 - 2)
+            .attr("y", d => d.y - d.fontPx + 1)
+            .attr("width", d => d.w + 4)
+            .attr("height", d => d.fontPx + 3)
+            .attr("rx", 2)
+            .attr("fill", d => d.bgColor)
+            .attr("opacity", 0.85);
+
+        this.labels.selectAll<SVGTextElement, LabelItem>("text.msc-label")
             .data(all)
             .join("text").classed("msc-label", true)
             .attr("data-key", d => d.key)
             .attr("x", d => d.x).attr("y", d => d.y)
             .attr("text-anchor", "middle")
-            .attr("font-size", fontPx)
-            .attr("fill", st.model.settings.dataLabels.color)
-            .attr("paint-order", "stroke").attr("stroke", "#fff").attr("stroke-width", 2.5).attr("stroke-linejoin", "round")
+            .attr("font-size", d => d.fontPx)
+            .attr("font-weight", d => (d.bold ? 700 : 400))
+            .attr("fill", d => d.color)
+            .attr("paint-order", d => (d.showBg ? null : "stroke"))
+            .attr("stroke", d => (d.showBg ? null : "#FFFFFF"))
+            .attr("stroke-width", d => (d.showBg ? null : 2.5))
+            .attr("stroke-linejoin", d => (d.showBg ? null : "round"))
             .text(d => d.text);
     }
 
@@ -453,13 +568,35 @@ export class Renderer {
             .text(t => truncate(t, layout.plot.w, xa.titleFontPx));
     }
 
+    /**
+     * Two independent checkbox-style legend panels (Column Legend and Line Legend):
+     * a click (no Ctrl needed) switches one series on/off locally within its own family and leaves every other
+     * item and the other legend panel untouched. Nothing here calls the selection manager.
+     */
     private renderLegend(st: RenderState): void {
         const l = st.layout.legend;
         const fs = st.model.settings.legend;
         const fontPx = ptToPx(fs.fontSize);
         this.legend.attr("transform", `translate(4,${l.y})`);
-        const items = this.legend.selectAll<SVGGElement, (typeof l.items)[number]>("g.msc-legend-item")
-            .data(l.items, d => d.key)
+
+        const panels = this.legend.selectAll<SVGGElement, LegendPanelLayout>("g.msc-legend-panel")
+            .data(l.panels, p => p.kind)
+            .join(enter => {
+                const g = enter.append("g").classed("msc-legend-panel", true);
+                g.append("text").classed("msc-legend-panel-title", true);
+                return g;
+            })
+            .attr("class", p => `msc-legend-panel msc-legend-${p.kind}`)
+            .attr("data-legend-kind", p => p.kind)
+            .attr("transform", p => `translate(0,${p.y})`);
+
+        panels.select<SVGTextElement>("text.msc-legend-panel-title")
+            .attr("x", 0).attr("y", p => p.rowHeight / 2).attr("dy", "0.32em")
+            .attr("font-size", fontPx).attr("font-weight", 600).attr("fill", fs.color)
+            .text(p => p.title);
+
+        const items = panels.selectAll<SVGGElement, LegendPanelLayout["items"][number]>("g.msc-legend-item")
+            .data(p => p.items.map(it => ({ ...it, _panelKind: p.kind, _rowHeight: p.rowHeight })), d => d.key)
             .join(enter => {
                 const g = enter.append("g").classed("msc-legend-item", true).style("cursor", "pointer");
                 g.append("rect").classed("msc-legend-hit", true).attr("fill", "transparent");
@@ -467,39 +604,56 @@ export class Renderer {
                 g.append("text").classed("msc-legend-text", true);
                 return g;
             })
+            .classed("msc-legend-control", d => d.kind === "control")
             .attr("data-key", d => d.key)
+            .attr("data-panel", d => d._panelKind)
             .attr("transform", d => `translate(${d.x},${d.y})`)
-            .attr("opacity", d => (d.hidden ? 0.4 : 1))
+            .attr("opacity", d => (d.hidden && d.kind !== "control" ? 0.55 : 1))
             .attr("tabindex", 0)
-            .attr("role", "button")
-            .attr("aria-pressed", d => String(!d.hidden))
-            .attr("aria-label", d => `${d.name} (${d.kind}). Press Enter to ${d.hidden ? "show" : "hide"}.`)
+            .attr("role", d => (d.kind === "control" ? "button" : "checkbox"))
+            .attr("aria-checked", d => (d.kind === "control" ? null : String(!d.hidden)))
+            .attr("aria-label", d => (d.kind === "control"
+                ? `${d.name === "All" ? "Show" : "Hide"} all ${d._panelKind} series`
+                : `${d.name} (${d.kind}). ${d.hidden ? "Hidden" : "Shown"}. Press Enter or Space to ${d.hidden ? "show" : "hide"}.`))
             .on("click", (e: MouseEvent, d) => {
                 e.stopPropagation();
-                this.callbacks.onLegendClick(d.key);
+                this.callbacks.onLegendClick(d.key, d._panelKind);
             })
             .on("keydown", (e: KeyboardEvent, d) => {
                 if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    this.callbacks.onLegendClick(d.key);
+                    this.callbacks.onLegendClick(d.key, d._panelKind);
                 }
             });
-        items.select<SVGRectElement>("rect.msc-legend-hit").attr("width", d => d.w).attr("height", l.rowHeight);
+        items.select<SVGRectElement>("rect.msc-legend-hit").attr("width", d => d.w).attr("height", d => d._rowHeight);
         items.select<SVGTextElement>("text.msc-legend-text")
-            .attr("x", LEGEND_SWATCH + 5).attr("y", l.rowHeight / 2).attr("dy", "0.32em")
+            .attr("x", d => (d.kind === "control" ? 5 : LEGEND_TEXT_X)).attr("y", d => d._rowHeight / 2).attr("dy", "0.32em")
             .attr("font-size", fontPx).attr("fill", fs.color)
-            .attr("text-decoration", d => (d.hidden ? "line-through" : null))
+            .attr("font-weight", d => (d.kind === "control" ? 600 : null))
+            .attr("text-decoration", d => (d.kind === "control" ? "underline" : null))
             .text(d => d.label);
         items.select<SVGGElement>("g.msc-legend-swatch").each((d, i, nodes) => {
             const g = select(nodes[i]);
             g.selectAll("*").remove();
-            const cy = l.rowHeight / 2;
+            if (d.kind === "control") return;
+            const cy = d._rowHeight / 2;
+            g.append("rect").classed("msc-legend-check", true)
+                .attr("x", 0.5).attr("y", cy - LEGEND_CHECK / 2).attr("width", LEGEND_CHECK).attr("height", LEGEND_CHECK).attr("rx", 2)
+                .attr("stroke", d.hidden ? fs.color : d.color).attr("stroke-width", 1)
+                .attr("fill", d.hidden ? "transparent" : d.color)
+                .attr("data-checked", String(!d.hidden));
+            if (!d.hidden) {
+                g.append("path").classed("msc-legend-tick", true)
+                    .attr("d", `M2.5,${cy} l2.5,2.5 l4.5,-5`)
+                    .attr("fill", "none").attr("stroke", "#FFFFFF").attr("stroke-width", 1.6);
+            }
+            const x0 = LEGEND_CHECK + 4;
             if (d.kind === "column") {
-                g.append("rect").attr("x", 1).attr("y", cy - 5).attr("width", 10).attr("height", 10).attr("rx", 1).attr("fill", d.color);
+                g.append("rect").attr("x", x0 + 2).attr("y", cy - 5).attr("width", 10).attr("height", 10).attr("rx", 1).attr("fill", d.color);
             } else {
-                g.append("line").attr("x1", 0).attr("x2", LEGEND_SWATCH).attr("y1", cy).attr("y2", cy)
+                g.append("line").attr("x1", x0).attr("x2", x0 + LEGEND_SWATCH).attr("y1", cy).attr("y2", cy)
                     .attr("stroke", d.color).attr("stroke-width", 2);
-                g.append("circle").attr("cx", LEGEND_SWATCH / 2).attr("cy", cy).attr("r", 3).attr("fill", d.color);
+                g.append("circle").attr("cx", x0 + LEGEND_SWATCH / 2).attr("cy", cy).attr("r", 3).attr("fill", d.color);
             }
         });
     }

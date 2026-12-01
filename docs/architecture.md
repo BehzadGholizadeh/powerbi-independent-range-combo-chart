@@ -34,16 +34,35 @@ The visual renders into its own SVG; no iframe or external page is used.
 ## 2. Data mapping
 
 ```
-dataRoles: category (Grouping, max 1) · columnValues (Measure, N) · lineValues (Measure, N) · tooltips (Measure, N)
+dataRoles: category (Grouping, max 1) · columnValues (Measure, N) · lineValues (Measure, N)
+           · legend (Grouping, max 1, optional) · tooltips (Measure, N)
 dataViewMappings.categorical:
   categories: for category, dataReductionAlgorithm top 5000
-  values: select [columnValues, lineValues, tooltips]
+  values: group by legend, select [columnValues, lineValues, tooltips], dataReductionAlgorithm top 60
 ```
+
+Without a Legend field Power BI returns an ungrouped data view (`values.source` undefined), handled exactly as
+before. With a Legend field every measure is evaluated per legend item (`values.grouped()`), and the visual never
+evaluates DAX itself. The capabilities schema allows only one `group.by` role per data view, so Column values and
+Line values share one Legend field. See [dynamic-legend.md](dynamic-legend.md#why-there-is-one-legend-field).
+
+**Dynamic series rules** (`transform`, `src/data/dataTransform.ts`):
+
+* A measure is *split* when it has ≥ 2 legend items and their values differ, or when there is exactly 1 item.
+  Otherwise (identical for every item) it is a regular series.
+* A split (measure, item) pair with no values (and no highlights) is skipped.
+* Key `kind|queryName|m:<item value>`: stable under re-ordering. Name = formatted item value, plus
+  `· <measure>` when two series would otherwise share a name.
+* Settings are read from `group.objects` and written through the selector of
+  `createSelectionIdBuilder().withSeries(values, group)`. `settingsKey` dedupes Format-pane entries that share one
+  object.
+* Default colour = `colorPalette.getColor(<item label>)`.
 
 `src/data/dataTransform.ts` converts the `DataView` into a `ChartModel`:
 
 * category labels (formatted with the column's format string and the host locale) and one `ISelectionId` per category;
-* one `SeriesModel` per (measure, role) — key `column|<queryName>` or `line|<queryName>`;
+* one `SeriesModel` per (measure, role), or per (measure, role, legend item) for dynamic series. Key
+  `column|<queryName>` / `line|<queryName>[|m:<item>]`, plus `selector` and `settingsKey` for the Format pane;
 * values normalised to `number | null` (null, undefined, empty string, NaN, non-numeric → `null`);
 * highlights, format string and parsed per-series settings.
 
@@ -109,10 +128,10 @@ that every bar and marker keeps the same position relative to the plot height.
 * `rendering/geometry.ts` (pure): column rectangles (baseline = 0 clamped into the domain), line polylines with gap /
   connect handling and **geometric clipping** to the plot band (Liang–Barsky on y), so extreme out-of-range values never
   produce huge SVG coordinates.
-* `rendering/renderer.ts`: D3 data joins into fixed SVG layers — gridlines, columns, lines, indicators, labels, axes,
-  category axis, interaction overlay, legend, warning line. Data labels are thinned by available band width.
-* `utils/format.ts`: measure format strings + display units (auto: K from 10⁴, M from 10⁶, bn from 10⁹); tooltips use
-  full values; percent formats get tick decimals from the ×100 step.
+* `rendering/renderer.ts`: D3 data joins into fixed SVG layers — gridlines, columns, lines, indicators, labels (with 2D bounding-box collision detection and optional background pills), axes,
+  category axis, interaction overlay, two independent legend panels, warning line.
+* `utils/format.ts`: Power BI `valueFormatter` wrapper with deterministic formatting precedence (element custom > series custom > dynamic point format > measure format > auto), display units (`Auto`, `None`, `K`, `M`, `B`, `T`, `Custom`), decimal precision (`0–6`), and double-scaling prevention for percentages/embedded scales.
+* `data/dataTransform.ts`: extracts per-point and per-member **Dynamic Format Strings** from `DataViewValueColumn.objects[i].general.formatString` alongside `getFormatStringByColumn`.
 
 ## 7. Formatting pane architecture
 
@@ -135,12 +154,12 @@ range values are passed through untouched.
 | Interaction | Implementation |
 |---|---|
 | Tooltip | transparent overlay over the plot; x → category via the band step (gaps included); `tooltipService.show` with every visible series' real value and tooltip-well measures |
-| Selection | click / Ctrl / Shift / Meta → `selectionManager.select(categoryId, multi)`; unselected categories at 35 % opacity |
+| Selection & Drill | click / Ctrl / Shift / Meta → `selectionManager.select(categoryId, multi)`; chained `withCategory` across active hierarchy levels (`Parent · Child` when expanded) enables native Power BI Drill Down, Drill Up, Next Level, Expand All, and context-menu drill (`capabilities.json` `drilldown.roles: ["category"]`) |
 | Clear | click on empty area or Esc → `selectionManager.clear()` |
 | Bookmarks | `registerOnSelectCallback` re-syncs the selection |
 | Context menu | `selectionManager.showContextMenu` |
 | Highlighting | from `highlights[]` |
-| Legend | click / Enter toggles session visibility |
+| Legend | checkbox per series: click / Enter / Space toggles that series only; All / None buttons; local state keyed by series key, never sent to the selection manager |
 | Keyboard | overlay is focusable: ← → Home End move, Enter/Space select, Esc clear |
 | Dashboard tiles | all of the above disabled when `allowInteractions` is false |
 

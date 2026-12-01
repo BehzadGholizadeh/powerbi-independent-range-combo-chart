@@ -106,13 +106,15 @@ export function lineGeometry(
     domain: [number, number],
     xBand: ScaleBand<number>,
     plotH: number,
+    valuesOverride?: (number | null)[],
 ): LineGeometry {
     const [min, max] = domain;
     const y = seriesScale(domain, plotH);
     const half = xBand.bandwidth() / 2;
+    const srcValues = valuesOverride ?? s.values;
     const points: LinePoint[] = [];
-    for (let i = 0; i < s.values.length; i++) {
-        const v = s.values[i];
+    for (let i = 0; i < srcValues.length; i++) {
+        const v = srcValues[i];
         if (v === null) continue;
         points.push({ index: i, x: (xBand(i) ?? 0) + half, y: y(v), value: v, position: classify(v, min, max) });
     }

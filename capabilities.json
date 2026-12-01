@@ -19,6 +19,18 @@
             "description": "One or more measures drawn as lines. Each measure gets its own scale."
         },
         {
+            "displayName": "Column legend",
+            "name": "columnLegend",
+            "kind": "Grouping",
+            "description": "Optional. One field (e.g. a column indicator selector). Column values are evaluated once per item; a measure that varies by item becomes one Column series per item."
+        },
+        {
+            "displayName": "Line legend",
+            "name": "lineLegend",
+            "kind": "Grouping",
+            "description": "Optional. One field (e.g. a line indicator selector). Line values are evaluated once per item; a measure that varies by item becomes one Line series per item."
+        },
+        {
             "displayName": "Tooltips",
             "name": "tooltips",
             "kind": "Measure",
@@ -31,6 +43,187 @@
                 {
                     "category": {
                         "max": 1
+                    },
+                    "columnLegend": {
+                        "min": 1,
+                        "max": 1
+                    },
+                    "lineLegend": {
+                        "min": 1,
+                        "max": 1
+                    }
+                }
+            ],
+            "categorical": {
+                "categories": {
+                    "select": [
+                        {
+                            "bind": {
+                                "to": "category"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "columnLegend"
+                            }
+                        }
+                    ],
+                    "dataReductionAlgorithm": {
+                        "top": {
+                            "count": 5000
+                        }
+                    }
+                },
+                "values": {
+                    "group": {
+                        "by": "lineLegend",
+                        "select": [
+                            {
+                                "bind": {
+                                    "to": "columnValues"
+                                }
+                            },
+                            {
+                                "bind": {
+                                    "to": "lineValues"
+                                }
+                            },
+                            {
+                                "bind": {
+                                    "to": "tooltips"
+                                }
+                            }
+                        ],
+                        "dataReductionAlgorithm": {
+                            "top": {
+                                "count": 60
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "conditions": [
+                {
+                    "category": {
+                        "max": 1
+                    },
+                    "columnLegend": {
+                        "min": 1,
+                        "max": 1
+                    },
+                    "lineLegend": {
+                        "max": 0
+                    }
+                }
+            ],
+            "categorical": {
+                "categories": {
+                    "for": {
+                        "in": "category"
+                    },
+                    "dataReductionAlgorithm": {
+                        "top": {
+                            "count": 5000
+                        }
+                    }
+                },
+                "values": {
+                    "group": {
+                        "by": "columnLegend",
+                        "select": [
+                            {
+                                "bind": {
+                                    "to": "columnValues"
+                                }
+                            },
+                            {
+                                "bind": {
+                                    "to": "lineValues"
+                                }
+                            },
+                            {
+                                "bind": {
+                                    "to": "tooltips"
+                                }
+                            }
+                        ],
+                        "dataReductionAlgorithm": {
+                            "top": {
+                                "count": 60
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "conditions": [
+                {
+                    "category": {
+                        "max": 1
+                    },
+                    "columnLegend": {
+                        "max": 0
+                    },
+                    "lineLegend": {
+                        "min": 1,
+                        "max": 1
+                    }
+                }
+            ],
+            "categorical": {
+                "categories": {
+                    "for": {
+                        "in": "category"
+                    },
+                    "dataReductionAlgorithm": {
+                        "top": {
+                            "count": 5000
+                        }
+                    }
+                },
+                "values": {
+                    "group": {
+                        "by": "lineLegend",
+                        "select": [
+                            {
+                                "bind": {
+                                    "to": "columnValues"
+                                }
+                            },
+                            {
+                                "bind": {
+                                    "to": "lineValues"
+                                }
+                            },
+                            {
+                                "bind": {
+                                    "to": "tooltips"
+                                }
+                            }
+                        ],
+                        "dataReductionAlgorithm": {
+                            "top": {
+                                "count": 60
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "conditions": [
+                {
+                    "category": {
+                        "max": 1
+                    },
+                    "columnLegend": {
+                        "max": 0
+                    },
+                    "lineLegend": {
+                        "max": 0
                     }
                 }
             ],
@@ -167,11 +360,60 @@
                             {
                                 "value": "1000000000000",
                                 "displayName": "Trillions"
+                            },
+                            {
+                                "value": "-1",
+                                "displayName": "Custom"
                             }
                         ]
                     }
                 },
+                "customDisplayUnit": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
                 "decimals": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "labelPosition": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "outsideEnd", "displayName": "Outside end (Column)" },
+                            { "value": "insideEnd", "displayName": "Inside end (Column)" },
+                            { "value": "insideCenter", "displayName": "Inside center (Column)" },
+                            { "value": "insideBase", "displayName": "Inside base (Column)" },
+                            { "value": "above", "displayName": "Above (Line)" },
+                            { "value": "below", "displayName": "Below (Line)" },
+                            { "value": "center", "displayName": "Center (Line)" }
+                        ]
+                    }
+                },
+                "labelColor": {
+                    "type": {
+                        "fill": {
+                            "solid": { "color": true }
+                        }
+                    }
+                },
+                "labelFontSize": {
                     "type": {
                         "numeric": true
                     }
@@ -303,6 +545,21 @@
                                 "color": true
                             }
                         }
+                    }
+                },
+                "showControls": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showColumnLegend": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showLineLegend": {
+                    "type": {
+                        "bool": true
                     }
                 }
             }
@@ -499,7 +756,33 @@
                             }
                         ]
                     }
-                }
+                },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit series/measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "-2", "displayName": "Inherit series" },
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1", "displayName": "None" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
             }
         },
         "lineAxis": {
@@ -587,7 +870,33 @@
                             }
                         ]
                     }
-                }
+                },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit series/measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "-2", "displayName": "Inherit series" },
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1", "displayName": "None" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
             }
         },
         "gridlines": {
@@ -665,6 +974,127 @@
                 }
             }
         },
+        "columnDataLabels": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "position": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "outsideEnd", "displayName": "Outside end" },
+                            { "value": "insideEnd", "displayName": "Inside end" },
+                            { "value": "insideCenter", "displayName": "Inside center" },
+                            { "value": "insideBase", "displayName": "Inside base" }
+                        ]
+                    }
+                },
+                "fontSize": { "type": { "formatting": { "fontSize": true } } },
+                "color": { "type": { "fill": { "solid": { "color": true } } } },
+                "bold": { "type": { "bool": true } },
+                "showBackground": { "type": { "bool": true } },
+                "backgroundColor": { "type": { "fill": { "solid": { "color": true } } } },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1", "displayName": "None" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
+            }
+        },
+        "lineDataLabels": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "position": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "above", "displayName": "Above" },
+                            { "value": "below", "displayName": "Below" },
+                            { "value": "center", "displayName": "Center" }
+                        ]
+                    }
+                },
+                "fontSize": { "type": { "formatting": { "fontSize": true } } },
+                "color": { "type": { "fill": { "solid": { "color": true } } } },
+                "bold": { "type": { "bool": true } },
+                "showBackground": { "type": { "bool": true } },
+                "backgroundColor": { "type": { "fill": { "solid": { "color": true } } } },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1", "displayName": "None" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
+            }
+        },
+        "tooltips": {
+            "properties": {
+                "show": { "type": { "bool": true } },
+                "formatMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "inherit", "displayName": "Inherit measure format" },
+                            { "value": "auto", "displayName": "Automatic" },
+                            { "value": "custom", "displayName": "Custom format" }
+                        ]
+                    }
+                },
+                "customFormat": { "type": { "text": true } },
+                "displayUnits": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "1", "displayName": "None" },
+                            { "value": "0", "displayName": "Auto" },
+                            { "value": "1000", "displayName": "Thousands" },
+                            { "value": "1000000", "displayName": "Millions" },
+                            { "value": "1000000000", "displayName": "Billions" },
+                            { "value": "1000000000000", "displayName": "Trillions" },
+                            { "value": "-1", "displayName": "Custom" }
+                        ]
+                    }
+                },
+                "customDisplayUnit": { "type": { "numeric": true } },
+                "decimals": { "type": { "numeric": true } }
+            }
+        },
         "general": {
             "properties": {
                 "showWarnings": {
@@ -672,6 +1102,73 @@
                         "bool": true
                     }
                 }
+            }
+        },
+        "axesVisibility": {
+            "properties": {
+                "showAllAxes": {
+                    "type": {
+                        "bool": true
+                    }
+                }
+            }
+        },
+        "scaleGrouping": {
+            "properties": {
+                "mode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "independent", "displayName": "Independent per series" },
+                            { "value": "sharedByType", "displayName": "Shared by type" },
+                            { "value": "unified", "displayName": "Unified scale" }
+                        ]
+                    }
+                },
+                "columnRangeMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "manual", "displayName": "Manual (min & max)" },
+                            { "value": "manualMin", "displayName": "Manual minimum, auto maximum" },
+                            { "value": "manualMax", "displayName": "Auto minimum, manual maximum" }
+                        ]
+                    }
+                },
+                "columnMin": { "type": { "numeric": true } },
+                "columnMax": { "type": { "numeric": true } },
+                "columnIncludeZero": { "type": { "bool": true } },
+                "columnPadding": { "type": { "numeric": true } },
+                "columnNiceBounds": { "type": { "bool": true } },
+                "lineRangeMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "manual", "displayName": "Manual (min & max)" },
+                            { "value": "manualMin", "displayName": "Manual minimum, auto maximum" },
+                            { "value": "manualMax", "displayName": "Auto minimum, manual maximum" }
+                        ]
+                    }
+                },
+                "lineMin": { "type": { "numeric": true } },
+                "lineMax": { "type": { "numeric": true } },
+                "lineIncludeZero": { "type": { "bool": true } },
+                "linePadding": { "type": { "numeric": true } },
+                "lineNiceBounds": { "type": { "bool": true } },
+                "unifiedRangeMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "manual", "displayName": "Manual (min & max)" },
+                            { "value": "manualMin", "displayName": "Manual minimum, auto maximum" },
+                            { "value": "manualMax", "displayName": "Auto minimum, manual maximum" }
+                        ]
+                    }
+                },
+                "unifiedMin": { "type": { "numeric": true } },
+                "unifiedMax": { "type": { "numeric": true } },
+                "unifiedIncludeZero": { "type": { "bool": true } },
+                "unifiedPadding": { "type": { "numeric": true } },
+                "unifiedNiceBounds": { "type": { "bool": true } }
             }
         }
     },
@@ -681,6 +1178,14 @@
     "supportsMultiVisualSelection": true,
     "supportsKeyboardFocus": true,
     "suppressDefaultTitle": false,
+    "sorting": {
+        "default": {}
+    },
+    "drilldown": {
+        "roles": [
+            "category"
+        ]
+    },
     "tooltips": {
         "supportedTypes": {
             "default": true,

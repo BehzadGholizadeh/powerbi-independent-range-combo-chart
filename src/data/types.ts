@@ -6,6 +6,10 @@ export type OutOfRangeMode = "clip" | "hide";
 export type LineStyle = "solid" | "dashed" | "dotted";
 export type BlankMode = "gap" | "connect";
 export type AxisSide = "left" | "right";
+export type FormatMode = "inherit" | "auto" | "custom";
+export type ColumnLabelPosition = "auto" | "outsideEnd" | "insideEnd" | "insideCenter" | "insideBase";
+export type LineLabelPosition = "auto" | "above" | "below" | "center";
+export type LabelPosition = ColumnLabelPosition | LineLabelPosition;
 
 /** Range configuration for ONE series (pure data, no Power BI types). */
 export interface RangeConfig {
@@ -30,11 +34,18 @@ export interface SeriesSettings {
     showMarkers: boolean;
     markerSize: number;
     blanks: BlankMode;
-    showLabels: boolean;
-    /** 0 = auto, 1 = none, otherwise the unit (1e3, 1e6 …) */
+    showLabels: boolean | null;
+    /** 0 = auto, 1 = none, -1 = custom, otherwise the unit (1e3, 1e6 …) */
     displayUnits: number;
+    /** used when displayUnits === -1 */
+    customDisplayUnit: number;
     /** null = auto */
     decimals: number | null;
+    formatMode: FormatMode;
+    customFormat: string;
+    labelPosition: LabelPosition;
+    labelColor: string;
+    labelFontSize: number;
     range: RangeConfig;
     outOfRange: OutOfRangeMode;
     /** 0 = independent scale. Series with the same non-zero group share the union of their ranges. */
@@ -48,6 +59,14 @@ export interface SeriesSettings {
 export type LabelRotation = "auto" | "0" | "45" | "90";
 export type LabelDensity = "auto" | "low" | "medium" | "high";
 export type GridStyle = "solid" | "dashed" | "dotted";
+export type ScaleGroupingMode = "independent" | "sharedByType" | "unified";
+
+export interface ScaleGroupingSettings {
+    mode: ScaleGroupingMode;
+    column: RangeConfig;
+    line: RangeConfig;
+    unified: RangeConfig;
+}
 
 /** X-axis. Visible-element settings only – categories are always laid out on the band scale. */
 export interface CategoryAxisSettings {
@@ -86,6 +105,36 @@ export interface ValueAxisSettings {
     lineColor: string;
     showTicks: boolean;
     density: LabelDensity;
+    formatMode: FormatMode;
+    customFormat: string;
+    /** -2 = inherit series, 0 = auto, 1 = none, -1 = custom, else unit */
+    displayUnits: number;
+    customDisplayUnit: number;
+    decimals: number | null;
+}
+
+export interface DataLabelSettings<P extends string = LabelPosition> {
+    show: boolean;
+    position: P;
+    fontSize: number;
+    color: string;
+    bold: boolean;
+    showBackground: boolean;
+    backgroundColor: string;
+    formatMode: FormatMode;
+    customFormat: string;
+    displayUnits: number;
+    customDisplayUnit: number;
+    decimals: number | null;
+}
+
+export interface TooltipSettings {
+    show: boolean;
+    formatMode: FormatMode;
+    customFormat: string;
+    displayUnits: number;
+    customDisplayUnit: number;
+    decimals: number | null;
 }
 
 export interface GridlineSettings {
@@ -98,12 +147,25 @@ export interface GridlineSettings {
 }
 
 export interface GlobalSettings {
-    legend: { show: boolean; position: "top" | "bottom"; fontSize: number; color: string };
+    legend: {
+        show: boolean;
+        showColumnLegend: boolean;
+        showLineLegend: boolean;
+        position: "top" | "bottom";
+        fontSize: number;
+        color: string;
+        showControls: boolean;
+    };
     categoryAxis: CategoryAxisSettings;
     columnAxis: ValueAxisSettings;
     lineAxis: ValueAxisSettings;
     gridlines: GridlineSettings;
     dataLabels: { fontSize: number; color: string };
+    columnDataLabels: DataLabelSettings<ColumnLabelPosition>;
+    lineDataLabels: DataLabelSettings<LineLabelPosition>;
+    tooltips: TooltipSettings;
+    axesVisibility: { showAllAxes: boolean };
+    scaleGrouping: ScaleGroupingSettings;
     general: { showWarnings: boolean };
 }
 
@@ -119,7 +181,18 @@ export interface SeriesModel {
     /** null when the data view has no highlights */
     highlights: (number | null)[] | null;
     formatString: string | undefined;
+    /** Per-point dynamic format strings from DataViewValueColumn.objects[i].general.formatString, if any vary. */
+    pointFormatStrings?: (string | undefined)[] | null;
     settings: SeriesSettings;
+    /**
+     * Legend member this series was generated for (dynamic series), or null for a traditional measure series.
+     * Dynamic series are keyed by member value, never by position, so re-ordering members keeps each one's state.
+     */
+    legendMember: string | null;
+    /** Where the format pane persists this series' settings (measure metadata, or the legend member's identity). */
+    selector: powerbi.data.Selector;
+    /** Series with the same settingsKey share one set of format-pane settings. */
+    settingsKey: string;
 }
 
 export interface TooltipExtra {
@@ -141,6 +214,10 @@ export interface ChartModel {
     tooltipExtras: TooltipExtra[];
     settings: GlobalSettings;
     hasHighlights: boolean;
+    /** Display name of the Column legend field, or null when not used. */
+    columnLegendName: string | null;
+    /** Display name of the Line legend field, or null when not used. */
+    lineLegendName: string | null;
 }
 
 export interface RangeResult {

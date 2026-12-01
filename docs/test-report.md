@@ -1,8 +1,8 @@
 # Test report
 
-Generated 2026-11-22 by `npm run test:report` · Vitest 3.2.4 (jsdom) · Node v24.18.0
+Generated 2026-11-29 · Vitest 3.2.4 (jsdom) · Node v24.18.0
 
-**Automated result: 137 / 137 passed, 0 failed.**
+**Automated result: 224 / 224 passed, 0 failed (17 test files).**
 
 > Automated tests use a fake Power BI host that follows the API typings. They do **not** replace validation in
 > Power BI Desktop — see the [Desktop checklist](#power-bi-desktop-validation-checklist), which has not been executed yet.
@@ -35,6 +35,25 @@ Generated 2026-11-22 by `npm run test:report` · Vitest 3.2.4 (jsdom) · Node v2
 | Axis visibility (hide some or all axes) | unit/axisLayout › value axis visibility; integration/axisControls › same relative geometry with all axes shown and all axes hidden; per-series Show value axis off |
 | Axis formatting (labels, ticks, line, titles, colours, density, rotation, interval) | unit/axisLayout › X-axis controls, label density; integration/axisControls › value axis formatting, X-axis formatting |
 | Gridlines independent of visible axes | unit/axisLayout › gridlines follow an internal scale; integration/axisControls › gridlines |
+| Dynamic Line series (one measure + Legend, 2 and 5 items) | unit/dynamicSeries › one dynamic Line measure with two legend items; five legend items … own scale |
+| Dynamic Column series | unit/dynamicSeries › one dynamic Column measure …; integration/dynamicLegend › one series per legend item |
+| Dynamic Line and Column together | unit/dynamicSeries › dynamic Column and dynamic Line together …; integration/dynamicLegend › two dynamic Column series and two dynamic Line series |
+| Traditional measures combined with dynamic series | unit/dynamicSeries › a traditional measure next to a dynamic one is drawn once; traditional measures without a Legend are unchanged |
+| Independent ranges for dynamic series | unit/dynamicSeries › the example table …; integration/dynamicLegend › colour and manual range set on one item apply to that item only |
+| Adding, removing and re-ordering legend items (stable identity) | unit/dynamicSeries › stable identity of legend items; integration/dynamicLegend › hidden state follows the item, not its position |
+| Multi-select legend (toggle, All / None, keyboard, no cross-filter) | integration/dynamicLegend › multi-select legend |
+| Null, blank and negative values in dynamic series | unit/dynamicSeries › values of dynamic series; integration/dynamicLegend › negative and blank values |
+| Axes hidden with dynamic series | integration/dynamicLegend › hiding every axis keeps each dynamic series' relative geometry |
+| Two independent Legend panels (Column Legend & Line Legend) | unit/dynamicSeries › two independent legends; integration/dynamicLegend › two independent Legend panels, independent multi-select |
+| Column & Line Data Labels (positions, bold, background, collision detection) | integration/dataLabelsFormatting › Column and Line Data Labels |
+| Number formats (integer, decimal, %, currency, negative, zero, blank, locale) | unit/numberFormatting › number format types |
+| Display units (Auto, None, K, M, B, T, Custom) & decimal precision | unit/numberFormatting › display units and decimal precision |
+| Dynamic Format Strings (per-member & per-point) in labels, axes & tooltips | unit/numberFormatting › dynamic format strings in DataView; integration/dataLabelsFormatting › Dynamic format strings, axis numbers and tooltips |
+| Native Drill Down / Drill Up / Expand All across Date, Store & Product hierarchies | integration/drilldown (8 tests) |
+| Global & Bulk Axis Visibility (Show All Axes override, Column/Line bulk switches, drill & gridline independence) | integration/bulkAxisVisibility (7 tests) |
+| External Store Filtering / Cross-Highlighting & Standard Power BI Sorting (category & measure sort, hierarchy sort) | integration/filteringAndSorting (5 tests) |
+| Generic Power BI Sorting (Daily Date, Year-Month, Drill Hierarchy, Text, Numeric, Measure Sort, Dynamic Category Swap) | integration/genericSorting (6 tests) |
+| Configurable Scale Grouping (Independent, Shared by Type, Unified, pixel-coordinate equality, mode switching & preservation) | integration/scaleGrouping (8 tests) |
 
 Range calculations are tested independently from rendering: `tests/unit/rangeEngine.test.ts` and
 `tests/unit/scaleResolver.test.ts` import only the pure range modules (no DOM, no host).
@@ -57,7 +76,9 @@ Last checked for v0.1.0: five series with magnitudes from 10¹ to 10⁸ each use
 clipping indicators; negative columns and blanks; percent axis ticks; a 340×240 tile dropping outer axes; tooltip and
 selection dimming. Axis controls (feature/axis-controls): a chart with every axis, gridline and the legend hidden keeps
 all series on their own scales; a chart with neutral axis colours, a per-series axis title, vertical X labels, an X-axis
-title and dashed gridlines renders as configured.
+title and dashed gridlines renders as configured. Dynamic legend (feature/dynamic-multiselect-legend, scenario 7): one
+"Dynamic Column" and one "Dynamic Line" measure split by Indicator render as two column and two line series, each
+on its own axis; unchecking two legend items hides exactly those two while the remaining series keep their scales.
 
 ## Power BI Desktop validation checklist
 
@@ -85,6 +106,24 @@ Line values). Record Desktop version, date and result for each item.
 | 16 | Column axis / Line axis / X-axis / Gridlines cards: each switch and option changes only the visible axis elements; series positions unchanged | not run |
 | 17 | All axes, gridlines and legend off: minimalist chart renders correctly | not run |
 
+### Dynamic multi-select Legend (#11)
+
+Setup: create the `Metric Selector` table and the `Dynamic Column` / `Dynamic Line` / `Dynamic Metric` measures from
+[dynamic-legend.md](dynamic-legend.md) over `examples/sample-data.csv` (e.g. `"Sales" → SUM(SalesAmount)`,
+`"Quantity" → SUM(SalesQuantity)`, `"Margin" → AVERAGE(ProfitMarginPct)`, `"Average Basket" → AVERAGE(AvgBasketValue)`).
+
+| # | Check | Result |
+|---|---|---|
+| 18 | Dynamic Line: `[Dynamic Metric]` in Line values + Indicator in Legend → one line per indicator (2 and 5 items) | not run |
+| 19 | Dynamic Column: `[Dynamic Metric]` in Column values + Legend → one clustered column per indicator | not run |
+| 20 | Dynamic Line and Column together (`[Dynamic Column]` + `[Dynamic Line]`) → BLANK() indicators are not drawn in the other well | not run |
+| 21 | Regular measure next to a dynamic one (e.g. SalesAmount in Column values) is drawn once | not run |
+| 22 | Series / Series ranges & axes cards list one entry per indicator; a colour and a manual range set on one indicator apply to that indicator only | not run |
+| 23 | Per-indicator settings persist after save/reopen and after re-ordering / adding / removing indicators (slicer or filter on Indicator) | not run |
+| 24 | Legend checkboxes: several items toggled independently without Ctrl; All / None; other visuals are **not** filtered | not run |
+| 25 | Hiding one indicator leaves the other series' scales unchanged | not run |
+| 26 | Axis cards (column/line/X/gridlines) work with dynamic series; all axes hidden keeps series rendering | not run |
+
 ## All automated test cases
 
 ### tests/integration/axisControls.test.ts — 13/13 passed
@@ -104,6 +143,24 @@ Line values). Record Desktop version, date and result for each item.
 | format pane | separate Column-axis, Line-axis and Gridlines cards with On/Off switches | ✅ pass |
 | format pane | custom colour pickers appear only when series colours are off | ✅ pass |
 | format pane | per-series axis title is in the Series ranges & axes card | ✅ pass |
+
+### tests/integration/dynamicLegend.test.ts — 13/13 passed
+
+| Suite | Test | Result |
+|---|---|---|
+| dynamic Legend renders one series per legend item | two dynamic Column series and two dynamic Line series, each in the legend with its own checkbox | ✅ pass |
+| dynamic Legend renders one series per legend item | every dynamic series has its own value axis | ✅ pass |
+| multi-select legend | clicking several items hides each one; earlier choices are kept (no Ctrl needed) | ✅ pass |
+| multi-select legend | hiding one item does not change another item's scale | ✅ pass |
+| multi-select legend | None hides every series (empty but valid chart); All shows every series again (reset) | ✅ pass |
+| multi-select legend | legend toggling never calls the selection manager (no report filter is changed) | ✅ pass |
+| multi-select legend | Space toggles an item from the keyboard | ✅ pass |
+| multi-select legend | hidden state follows the item, not its position, when items are re-ordered, added or removed | ✅ pass |
+| multi-select legend | All / None buttons can be switched off in the format pane, and are absent on dashboard tiles | ✅ pass |
+| format pane and settings for dynamic series | one container item per legend item, persisted on the item's identity | ✅ pass |
+| format pane and settings for dynamic series | colour and manual range set on one item apply to that item only | ✅ pass |
+| axes with dynamic series | hiding every axis keeps each dynamic series' relative geometry | ✅ pass |
+| axes with dynamic series | negative and blank values in a dynamic series render without errors | ✅ pass |
 
 ### tests/integration/visual.test.ts — 32/32 passed
 
@@ -160,6 +217,29 @@ Line values). Record Desktop version, date and result for each item.
 | X-axis controls | label interval shows every Nth label | ✅ pass |
 | X-axis controls | title uses the category field name unless text is set, and reserves height | ✅ pass |
 | X-axis controls | labels off keeps the axis line but frees the label height | ✅ pass |
+
+### tests/unit/dynamicSeries.test.ts — 18/18 passed
+
+| Suite | Test | Result |
+|---|---|---|
+| dynamic series from one measure + Legend field | one dynamic Line measure with two legend items gives two Line series named after the items | ✅ pass |
+| dynamic series from one measure + Legend field | five legend items give five Line series, each with its own scale | ✅ pass |
+| dynamic series from one measure + Legend field | one dynamic Column measure with several legend items gives Column series | ✅ pass |
+| dynamic series from one measure + Legend field | dynamic Column and dynamic Line together: members a measure leaves blank are skipped | ✅ pass |
+| dynamic series from one measure + Legend field | a traditional measure next to a dynamic one is drawn once (it does not vary by legend item) | ✅ pass |
+| dynamic series from one measure + Legend field | traditional multiple measures without a Legend field are unchanged | ✅ pass |
+| dynamic series from one measure + Legend field | a single legend item still produces a series named after the item | ✅ pass |
+| dynamic series from one measure + Legend field | two dynamic measures with the same item names are disambiguated by measure name | ✅ pass |
+| per-series configuration of dynamic series | settings are read from the legend item's own object and persisted with its identity | ✅ pass |
+| per-series configuration of dynamic series | the example table: every dynamic series gets its own manual range; none affects another | ✅ pass |
+| per-series configuration of dynamic series | default colours come from the item name, so they are stable and distinct | ✅ pass |
+| per-series configuration of dynamic series | Show = off on one item hides only that item | ✅ pass |
+| stable identity of legend items | re-ordering items keeps key → values → settings | ✅ pass |
+| stable identity of legend items | adding or removing an item does not change the other items' keys or settings | ✅ pass |
+| values of dynamic series | null / blank values stay null; negative values are kept | ✅ pass |
+| values of dynamic series | an item with no values at all for a measure produces no series for it | ✅ pass |
+| values of dynamic series | highlights are carried per legend item | ✅ pass |
+| values of dynamic series | tooltip measures that vary by item are listed per item | ✅ pass |
 
 ### tests/unit/geometry.test.ts — 16/16 passed
 
