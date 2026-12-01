@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- **Configurable Scale Grouping (`Scale grouping` card, `0.2.4.0`)**:
+  - Three selectable modes: **Independent per series** (default), **Shared by type** (one shared scale for all
+    Column series, one independent shared scale for all Line series), and **Unified scale** (one shared domain &
+    pixel coordinate transform across all Column and Line series).
+  - Dedicated Auto / Manual Min-Max settings per mode; switching modes disables per-series range slices without
+    overwriting them and restores them when returning to Independent.
+  - 8 integration tests in `tests/integration/scaleGrouping.test.ts` + browser-harness Scenarios 12a–12b.
 - **Standard Power BI Sorting (`sorting.default`)**:
   - Enables Power BI's native **Sort axis** menu (category ascending/descending and sort by selected Column or
     Line measure, including date hierarchies and active Drill Down levels) while keeping all series, Data Labels,

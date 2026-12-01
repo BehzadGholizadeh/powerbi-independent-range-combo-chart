@@ -2,7 +2,7 @@
 
 Generated 2026-11-29 · Vitest 3.2.4 (jsdom) · Node v24.18.0
 
-**Automated result: 216 / 216 passed, 0 failed (16 test files).**
+**Automated result: 224 / 224 passed, 0 failed (17 test files).**
 
 > Automated tests use a fake Power BI host that follows the API typings. They do **not** replace validation in
 > Power BI Desktop — see the [Desktop checklist](#power-bi-desktop-validation-checklist), which has not been executed yet.
@@ -53,6 +53,7 @@ Generated 2026-11-29 · Vitest 3.2.4 (jsdom) · Node v24.18.0
 | Global & Bulk Axis Visibility (Show All Axes override, Column/Line bulk switches, drill & gridline independence) | integration/bulkAxisVisibility (7 tests) |
 | External Store Filtering / Cross-Highlighting & Standard Power BI Sorting (category & measure sort, hierarchy sort) | integration/filteringAndSorting (5 tests) |
 | Generic Power BI Sorting (Daily Date, Year-Month, Drill Hierarchy, Text, Numeric, Measure Sort, Dynamic Category Swap) | integration/genericSorting (6 tests) |
+| Configurable Scale Grouping (Independent, Shared by Type, Unified, pixel-coordinate equality, mode switching & preservation) | integration/scaleGrouping (8 tests) |
 
 Range calculations are tested independently from rendering: `tests/unit/rangeEngine.test.ts` and
 `tests/unit/scaleResolver.test.ts` import only the pure range modules (no DOM, no host).
