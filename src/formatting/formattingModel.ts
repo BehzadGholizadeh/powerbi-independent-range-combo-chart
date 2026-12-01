@@ -7,7 +7,7 @@
  * avoid depending on `const enum`s at runtime.
  */
 import powerbi from "powerbi-visuals-api";
-import { ChartModel, DataLabelSettings, SeriesModel, ValueAxisSettings } from "../data/types";
+import { ChartModel, DataLabelSettings, RangeConfig, SeriesModel, ValueAxisSettings } from "../data/types";
 import { ResolvedScale } from "../scales/scaleResolver";
 
 type FM = powerbi.visuals.FormattingModel;
@@ -113,7 +113,7 @@ function appearanceSlices(s: SeriesModel, i: number, defaultLabelShow: boolean, 
     return slices;
 }
 
-function rangeSlices(s: SeriesModel, i: number, scale: ResolvedScale | undefined): Slice[] {
+function rangeSlices(s: SeriesModel, i: number, scale: ResolvedScale | undefined, rangeLocked = false): Slice[] {
     const sel = seriesSelector(s);
     const st = s.settings;
     const r = st.range;
@@ -125,19 +125,20 @@ function rangeSlices(s: SeriesModel, i: number, scale: ResolvedScale | undefined
     const shownMin = r.manualMin ?? scale?.range.min ?? null;
     const shownMax = r.manualMax ?? scale?.range.max ?? null;
 
-    const slices: Slice[] = [dropdown(u("rangeMode"), "Range mode", d("series", "rangeMode", sel), r.mode)];
-    if (usesManualMin) slices.push(num(u("rangeMin"), "Minimum", d("series", "rangeMin", sel), shownMin));
-    if (usesManualMax) slices.push(num(u("rangeMax"), "Maximum", d("series", "rangeMax", sel), shownMax));
+    const lock = (sl: Slice): Slice => (rangeLocked ? { ...sl, disabled: true } : sl);
+    const slices: Slice[] = [lock(dropdown(u("rangeMode"), "Range mode", d("series", "rangeMode", sel), r.mode))];
+    if (usesManualMin) slices.push(lock(num(u("rangeMin"), "Minimum", d("series", "rangeMin", sel), shownMin)));
+    if (usesManualMax) slices.push(lock(num(u("rangeMax"), "Maximum", d("series", "rangeMax", sel), shownMax)));
     if (hasAutoSide) {
         slices.push(
-            toggle(u("includeZero"), "Include zero", d("series", "includeZero", sel), r.includeZero),
-            num(u("padding"), "Auto padding", d("series", "padding", sel), r.paddingPercent, { min: 0, max: 100, unit: "%" }),
-            toggle(u("niceBounds"), "Round to nice values", d("series", "niceBounds", sel), r.nice),
+            lock(toggle(u("includeZero"), "Include zero", d("series", "includeZero", sel), r.includeZero)),
+            lock(num(u("padding"), "Auto padding", d("series", "padding", sel), r.paddingPercent, { min: 0, max: 100, unit: "%" })),
+            lock(toggle(u("niceBounds"), "Round to nice values", d("series", "niceBounds", sel), r.nice)),
         );
     }
     slices.push(
         dropdown(u("outOfRange"), "Values outside range", d("series", "outOfRange", sel), st.outOfRange),
-        num(u("scaleGroup"), "Share scale with group (0 = own scale)", d("series", "scaleGroup", sel), st.scaleGroup, { min: 0, max: 99 }),
+        lock(num(u("scaleGroup"), "Share scale with group (0 = own scale)", d("series", "scaleGroup", sel), st.scaleGroup, { min: 0, max: 99 })),
         toggle(u("showAxis"), "Show value axis", d("series", "showAxis", sel), st.showAxis),
         dropdown(u("axisPosition"), "Axis position", d("series", "axisPosition", sel), st.axisPosition),
         text(u("axisTitle"), "Axis title", d("series", "axisTitle", sel), st.axisTitle, s.name),
@@ -281,19 +282,68 @@ function simpleCard(uid: string, displayName: string, objectName: string, slices
     return card;
 }
 
+function groupRangeSlices(prefix: string, r: RangeConfig, scale: ResolvedScale | undefined): Slice[] {
+    const o = "scaleGrouping";
+    const u = (p: string) => `sg_${prefix}_${p}`;
+    const usesManualMin = r.mode === "manual" || r.mode === "manualMin";
+    const usesManualMax = r.mode === "manual" || r.mode === "manualMax";
+    const hasAutoSide = !(usesManualMin && usesManualMax);
+    const shownMin = r.manualMin ?? scale?.range.min ?? null;
+    const shownMax = r.manualMax ?? scale?.range.max ?? null;
+
+    const slices: Slice[] = [dropdown(u("rangeMode"), "Range mode", d(o, `${prefix}RangeMode`), r.mode)];
+    if (usesManualMin) slices.push(num(u("min"), "Minimum", d(o, `${prefix}Min`), shownMin));
+    if (usesManualMax) slices.push(num(u("max"), "Maximum", d(o, `${prefix}Max`), shownMax));
+    if (hasAutoSide) {
+        slices.push(
+            toggle(u("includeZero"), "Include zero", d(o, `${prefix}IncludeZero`), r.includeZero),
+            num(u("padding"), "Auto padding", d(o, `${prefix}Padding`), r.paddingPercent, { min: 0, max: 100, unit: "%" }),
+            toggle(u("niceBounds"), "Round to nice values", d(o, `${prefix}NiceBounds`), r.nice),
+        );
+    }
+    return slices;
+}
+
+function scaleGroupingCard(model: ChartModel, scales: Map<string, ResolvedScale>): Card {
+    const sg = model.settings.scaleGrouping;
+    const o = "scaleGrouping";
+    const groups: GroupSpec[] = [
+        ["Mode", [dropdown("sg_mode", "Scale grouping mode", d(o, "mode"), sg.mode)]],
+    ];
+    if (sg.mode === "sharedByType") {
+        const colRep = model.series.find(s => s.kind === "column" && s.settings.show);
+        const lineRep = model.series.find(s => s.kind === "line" && s.settings.show);
+        groups.push(["Column group range", groupRangeSlices("column", sg.column, colRep ? scales.get(colRep.key) : undefined)]);
+        groups.push(["Line group range", groupRangeSlices("line", sg.line, lineRep ? scales.get(lineRep.key) : undefined)]);
+    } else if (sg.mode === "unified") {
+        const anyRep = model.series.find(s => s.settings.show);
+        groups.push(["Unified range", groupRangeSlices("unified", sg.unified, anyRep ? scales.get(anyRep.key) : undefined)]);
+    }
+    const card = groupedCard("scaleGroupingCard", "Scale grouping", o, groups);
+    for (const prefix of ["column", "line", "unified"]) {
+        card.revertToDefaultDescriptors!.push(
+            d(o, `${prefix}RangeMode`), d(o, `${prefix}Min`), d(o, `${prefix}Max`),
+            d(o, `${prefix}IncludeZero`), d(o, `${prefix}Padding`), d(o, `${prefix}NiceBounds`),
+        );
+    }
+    return card;
+}
+
 export function buildFormattingModel(model: ChartModel, scales: Map<string, ResolvedScale>): FM {
     const g = model.settings;
     const x = g.categoryAxis;
     const series = distinctSeries(model);
     const cards: Card[] = [];
+    const rangeLocked = g.scaleGrouping.mode !== "independent";
 
     if (series.length) {
         cards.push(seriesCard("seriesCard", "Series", series, SERIES_PROPS_APPEARANCE, (s, i) => {
             const dl = s.kind === "column" ? g.columnDataLabels : g.lineDataLabels;
             return appearanceSlices(s, i, dl.show, dl.color);
         }));
-        cards.push(seriesCard("rangeCard", "Series ranges & axes", series, SERIES_PROPS_RANGE, (s, i) => rangeSlices(s, i, scales.get(s.key))));
+        cards.push(seriesCard("rangeCard", "Series ranges & axes", series, SERIES_PROPS_RANGE, (s, i) => rangeSlices(s, i, scales.get(s.key), rangeLocked)));
     }
+    cards.push(scaleGroupingCard(model, scales));
 
     cards.push(simpleCard("legendCard", "Legend", "legend", [
         toggle("legend_showColumnLegend", "Show column legend", d("legend", "showColumnLegend"), g.legend.showColumnLegend),

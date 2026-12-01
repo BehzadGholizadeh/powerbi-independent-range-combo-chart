@@ -1112,6 +1112,64 @@
                     }
                 }
             }
+        },
+        "scaleGrouping": {
+            "properties": {
+                "mode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "independent", "displayName": "Independent per series" },
+                            { "value": "sharedByType", "displayName": "Shared by type" },
+                            { "value": "unified", "displayName": "Unified scale" }
+                        ]
+                    }
+                },
+                "columnRangeMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "manual", "displayName": "Manual (min & max)" },
+                            { "value": "manualMin", "displayName": "Manual minimum, auto maximum" },
+                            { "value": "manualMax", "displayName": "Auto minimum, manual maximum" }
+                        ]
+                    }
+                },
+                "columnMin": { "type": { "numeric": true } },
+                "columnMax": { "type": { "numeric": true } },
+                "columnIncludeZero": { "type": { "bool": true } },
+                "columnPadding": { "type": { "numeric": true } },
+                "columnNiceBounds": { "type": { "bool": true } },
+                "lineRangeMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "manual", "displayName": "Manual (min & max)" },
+                            { "value": "manualMin", "displayName": "Manual minimum, auto maximum" },
+                            { "value": "manualMax", "displayName": "Auto minimum, manual maximum" }
+                        ]
+                    }
+                },
+                "lineMin": { "type": { "numeric": true } },
+                "lineMax": { "type": { "numeric": true } },
+                "lineIncludeZero": { "type": { "bool": true } },
+                "linePadding": { "type": { "numeric": true } },
+                "lineNiceBounds": { "type": { "bool": true } },
+                "unifiedRangeMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto", "displayName": "Auto" },
+                            { "value": "manual", "displayName": "Manual (min & max)" },
+                            { "value": "manualMin", "displayName": "Manual minimum, auto maximum" },
+                            { "value": "manualMax", "displayName": "Auto minimum, manual maximum" }
+                        ]
+                    }
+                },
+                "unifiedMin": { "type": { "numeric": true } },
+                "unifiedMax": { "type": { "numeric": true } },
+                "unifiedIncludeZero": { "type": { "bool": true } },
+                "unifiedPadding": { "type": { "numeric": true } },
+                "unifiedNiceBounds": { "type": { "bool": true } }
+            }
         }
     },
     "supportsHighlight": true,

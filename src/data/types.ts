@@ -59,6 +59,14 @@ export interface SeriesSettings {
 export type LabelRotation = "auto" | "0" | "45" | "90";
 export type LabelDensity = "auto" | "low" | "medium" | "high";
 export type GridStyle = "solid" | "dashed" | "dotted";
+export type ScaleGroupingMode = "independent" | "sharedByType" | "unified";
+
+export interface ScaleGroupingSettings {
+    mode: ScaleGroupingMode;
+    column: RangeConfig;
+    line: RangeConfig;
+    unified: RangeConfig;
+}
 
 /** X-axis. Visible-element settings only – categories are always laid out on the band scale. */
 export interface CategoryAxisSettings {
@@ -157,6 +165,7 @@ export interface GlobalSettings {
     lineDataLabels: DataLabelSettings<LineLabelPosition>;
     tooltips: TooltipSettings;
     axesVisibility: { showAllAxes: boolean };
+    scaleGrouping: ScaleGroupingSettings;
     general: { showWarnings: boolean };
 }
 

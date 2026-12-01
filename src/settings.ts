@@ -4,8 +4,8 @@
 import powerbi from "powerbi-visuals-api";
 import {
     AxisSide, BlankMode, ColumnLabelPosition, DataLabelSettings, FormatMode, GlobalSettings, GridStyle,
-    LabelDensity, LabelPosition, LabelRotation, LineLabelPosition, LineStyle, OutOfRangeMode, RangeMode,
-    SeriesKind, SeriesSettings, TooltipSettings, ValueAxisSettings,
+    LabelDensity, LabelPosition, LabelRotation, LineLabelPosition, LineStyle, OutOfRangeMode, RangeConfig, RangeMode,
+    ScaleGroupingMode, ScaleGroupingSettings, SeriesKind, SeriesSettings, TooltipSettings, ValueAxisSettings,
 } from "./data/types";
 
 type Objects = powerbi.DataViewObjects | undefined;
@@ -134,6 +134,7 @@ export const DEFAULT_LINE_COLOR = "#C8C6C4";
 export const LABEL_ROTATIONS: readonly LabelRotation[] = ["auto", "0", "45", "90"];
 export const LABEL_DENSITIES: readonly LabelDensity[] = ["auto", "low", "medium", "high"];
 export const GRID_STYLES: readonly GridStyle[] = ["solid", "dashed", "dotted"];
+export const SCALE_GROUPING_MODES: readonly ScaleGroupingMode[] = ["independent", "sharedByType", "unified"];
 const SERIES_KINDS: readonly SeriesKind[] = ["column", "line"];
 
 function defaultValueAxis(): ValueAxisSettings {
@@ -172,6 +173,15 @@ function defaultTooltips(): TooltipSettings {
     };
 }
 
+function defaultScaleGrouping(): ScaleGroupingSettings {
+    return {
+        mode: "independent",
+        column: { mode: "auto", manualMin: null, manualMax: null, includeZero: true, paddingPercent: 5, nice: true },
+        line: { mode: "auto", manualMin: null, manualMax: null, includeZero: false, paddingPercent: 10, nice: true },
+        unified: { mode: "auto", manualMin: null, manualMax: null, includeZero: true, paddingPercent: 5, nice: true },
+    };
+}
+
 export function defaultGlobalSettings(): GlobalSettings {
     return {
         legend: { show: true, showColumnLegend: true, showLineLegend: true, position: "top", fontSize: 9, color: DEFAULT_TEXT_COLOR, showControls: true },
@@ -188,6 +198,7 @@ export function defaultGlobalSettings(): GlobalSettings {
         lineDataLabels: defaultDataLabels<LineLabelPosition>("auto", true),
         tooltips: defaultTooltips(),
         axesVisibility: { showAllAxes: true },
+        scaleGrouping: defaultScaleGrouping(),
         general: { showWarnings: true },
     };
 }
@@ -250,6 +261,27 @@ function parseTooltips(objects: Objects): TooltipSettings {
     };
 }
 
+function parseGroupRange(objects: Objects, prefix: string, d: RangeConfig): RangeConfig {
+    const o = "scaleGrouping";
+    return {
+        mode: readEnum(objects, o, `${prefix}RangeMode`, RANGE_MODES, d.mode),
+        manualMin: readNumber(objects, o, `${prefix}Min`, null),
+        manualMax: readNumber(objects, o, `${prefix}Max`, null),
+        includeZero: readProp(objects, o, `${prefix}IncludeZero`, d.includeZero),
+        paddingPercent: clamp(readNumber(objects, o, `${prefix}Padding`, d.paddingPercent) ?? d.paddingPercent, 0, 100),
+        nice: readProp(objects, o, `${prefix}NiceBounds`, d.nice),
+    };
+}
+
+function parseScaleGrouping(objects: Objects, d: ScaleGroupingSettings): ScaleGroupingSettings {
+    return {
+        mode: readEnum(objects, "scaleGrouping", "mode", SCALE_GROUPING_MODES, d.mode),
+        column: parseGroupRange(objects, "column", d.column),
+        line: parseGroupRange(objects, "line", d.line),
+        unified: parseGroupRange(objects, "unified", d.unified),
+    };
+}
+
 export function parseGlobalSettings(objects: Objects): GlobalSettings {
     const d = defaultGlobalSettings();
     const c = "categoryAxis";
@@ -299,6 +331,7 @@ export function parseGlobalSettings(objects: Objects): GlobalSettings {
         axesVisibility: {
             showAllAxes: readProp(objects, "axesVisibility", "showAllAxes", d.axesVisibility.showAllAxes),
         },
+        scaleGrouping: parseScaleGrouping(objects, d.scaleGrouping),
         general: {
             showWarnings: readProp(objects, "general", "showWarnings", d.general.showWarnings),
         },

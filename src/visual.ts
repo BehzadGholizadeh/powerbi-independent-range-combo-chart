@@ -118,7 +118,7 @@ export class Visual implements IVisual {
 
     public getFormattingModel(): powerbi.visuals.FormattingModel {
         // Scales of all series with "Show" on, so empty manual boxes can be pre-filled with the drawn bound.
-        const all = resolveScales(this.model.series.filter(s => s.settings.show));
+        const all = resolveScales(this.model.series.filter(s => s.settings.show), 5, this.model.settings.scaleGrouping);
         return buildFormattingModel(this.model, all);
     }
 
@@ -207,7 +207,7 @@ export class Visual implements IVisual {
         const shown = model.series.filter(s => s.settings.show);
         const hiddenFor = (kind: SeriesKind) => (kind === "column" ? this.columnLegendHidden : this.lineLegendHidden);
         this.visible = shown.filter(s => !hiddenFor(s.kind).has(s.key));
-        this.scales = resolveScales(this.visible);
+        this.scales = resolveScales(this.visible, 5, model.settings.scaleGrouping);
         this.formatters = new Map(this.visible.map(s => [
             s.key,
             seriesLabelFormatter(s, s.kind === "column" ? model.settings.columnDataLabels : model.settings.lineDataLabels, this.host.locale),
@@ -247,7 +247,7 @@ export class Visual implements IVisual {
                 for (const w of this.scales.get(s.key)?.range.warnings ?? []) warnings.push(`${s.name}: ${w}`);
             }
         }
-        const axes = planAxes(this.visible, this.scales);
+        const axes = planAxes(this.visible, this.scales, model.settings.scaleGrouping);
         const layoutInput = {
             width, height,
             settings: model.settings,
